@@ -40,6 +40,16 @@ export function ShopFields({ shop }: { shop?: Shop }) {
             <input id="city" name="city" required maxLength={100} defaultValue={shop?.city} autoComplete="address-level2" />
           </div>
         </div>
+        <div className="field">
+          <label htmlFor="google_maps_url">Link do sklepu w Google Maps (zalecany)</label>
+          <input type="hidden" name="google_maps_before" value={shop?.google_maps_url ?? ''} />
+          <input id="google_maps_url" name="google_maps_url" type="url" maxLength={500} defaultValue={shop?.google_maps_url ?? ''}
+            placeholder="https://maps.app.goo.gl/…" />
+          <span className="hint">
+            Znajdź sklep w Google Maps, kliknij „Udostępnij” i wklej link. Ustawi pinezkę dokładnie tam, gdzie w Google, a klienci
+            dostaną przycisk „Otwórz w Google Maps” z opiniami i godzinami z Twojej wizytówki.
+          </span>
+        </div>
         <LocationPicker lat={shop?.lat ?? null} lng={shop?.lng ?? null} />
       </fieldset>
 

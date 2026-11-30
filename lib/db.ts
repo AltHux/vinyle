@@ -105,6 +105,9 @@ function migrate(db: Database.Database) {
   ] as const) {
     if (!has('users', col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   }
+  // Link do sklepu w Google Maps (kolumna dodana po pierwszym wdrożeniu sklepów)
+  const hasShops = (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shops'").get() as unknown) != null;
+  if (hasShops && !has('shops', 'google_maps_url')) db.exec('ALTER TABLE shops ADD COLUMN google_maps_url TEXT');
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_albums_discogs ON albums(discogs_master_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_releases_discogs ON releases(discogs_release_id);
@@ -165,7 +168,8 @@ function migrate(db: Database.Database) {
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'suspended')),
       status_note TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      approved_at TEXT
+      approved_at TEXT,
+      google_maps_url TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_shops_status ON shops(status, city);
     -- Asortyment: płyta z katalogu (opcjonalnie konkretne wydanie), cena w groszach, liczba sztuk, stan

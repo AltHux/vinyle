@@ -32,6 +32,7 @@ export type Shop = {
   status_note: string | null;
   created_at: string;
   approved_at: string | null;
+  google_maps_url: string | null;
 };
 
 /** Stan płyty: nowa w folii albo używana w skali Goldmine (jak na Discogs). */
@@ -149,4 +150,67 @@ export function adminEmails() {
       .prepare(`SELECT email FROM users WHERE username IN (${names.map(() => '?').join(',')}) AND email_verified_at IS NOT NULL`)
       .all(...names) as { email: string }[]
   ).map((r) => r.email);
+}
+
+// ---------- Google Maps (bez klucza API) ----------
+
+type Place = Pick<Shop, 'name' | 'street' | 'postal_code' | 'city' | 'lat' | 'lng' | 'google_maps_url'>;
+
+/** Strona miejsca w Google Maps: link podany przez sklep albo wyszukanie nazwy z adresem. */
+export function googleMapsUrl(s: Place) {
+  if (s.google_maps_url) return s.google_maps_url;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name}, ${fullAddress(s)}`)}`;
+}
+
+/** Wyznaczanie trasy do sklepu w Google Maps (na telefonie otwiera aplikację). */
+export function googleDirectionsUrl(s: Place) {
+  const dest = s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : fullAddress(s);
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
+}
+
+/** Mapa Google do osadzenia w iframe (bez klucza). */
+export function googleEmbedUrl(s: Place) {
+  const q = s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : fullAddress(s);
+  return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&hl=pl&output=embed`;
+}
+
+const GOOGLE_HOST = /^(www\.)?(google\.[a-z.]+|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl)$/;
+
+/** Współrzędne zapisane w adresie linku z Google Maps (pinezka ma pierwszeństwo przed środkiem widoku). */
+export function coordsFromGoogleUrl(url: string): { lat: number; lng: number } | null {
+  const u = decodeURIComponent(url);
+  const pats = [/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/, /[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /@(-?\d+\.\d+),(-?\d+\.\d+)/];
+  for (const re of pats) {
+    const m = re.exec(u);
+    if (m) return { lat: Number(m[1]), lng: Number(m[2]) };
+  }
+  return null;
+}
+
+/**
+ * Sprawdza link z Google Maps wklejony przez sklep i wyciąga z niego współrzędne.
+ * Krótkie linki z „Udostępnij” (maps.app.goo.gl) rozwijamy, idąc za przekierowaniami.
+ */
+export async function readGoogleMapsLink(raw: string): Promise<{ error: string } | { url: string; coords: { lat: number; lng: number } | null }> {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return { error: 'Wklej cały link z Google Maps (zaczyna się od https://).' };
+  }
+  if (url.protocol !== 'https:' || !GOOGLE_HOST.test(url.hostname)) return { error: 'To nie jest link z Google Maps.' };
+  let current = url.toString();
+  for (let i = 0; i < 4 && !coordsFromGoogleUrl(current); i++) {
+    try {
+      const res = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0 (Vinyle)' } });
+      const next = res.headers.get('location');
+      if (!next) break;
+      const nu = new URL(next, current);
+      if (!GOOGLE_HOST.test(nu.hostname) && !/(^|\.)google\.[a-z.]+$/.test(nu.hostname)) break;
+      current = nu.toString();
+    } catch {
+      break;
+    }
+  }
+  return { url: url.toString().slice(0, 500), coords: coordsFromGoogleUrl(current) };
 }
