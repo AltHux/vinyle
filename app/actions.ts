@@ -443,3 +443,24 @@ export async function stopDiscogsImport(fd: FormData) {
   if (id) stopImport(id);
   revalidatePath('/admin/import');
 }
+
+export async function importBnEdition(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await currentUser();
+  if (!user || !isAdmin(user)) return { error: 'Brak uprawnień.' };
+
+  const value = str(fd, 'bn_id');
+  const id = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(id) || id < 1) return { error: 'Nieprawidłowy identyfikator BN.' };
+
+  try {
+    const { importBn } = await import('@/lib/bn');
+    const result = await importBn(id, user.id);
+    if (result === 'missing') return { error: 'BN nie zwróciła obsługiwanego wydania o tym identyfikatorze.' };
+    if (result === 'review') return { error: 'Rekord wymaga ręcznego porównania z katalogiem.' };
+    revalidatePath('/', 'layout');
+    return { ok: result === 'saved' ? 'Dodano wydanie z Biblioteki Narodowej.' : 'To wydanie już zaimportowano.' };
+  } catch (error) {
+    console.error('Import BN:', error);
+    return { error: 'Import nie powiódł się. Spróbuj ponownie.' };
+  }
+}
