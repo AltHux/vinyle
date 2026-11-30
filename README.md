@@ -32,12 +32,20 @@ Produkcyjnie: `npm run build && npm start`.
 | `/logowanie`, `/rejestracja` | konta (hasła hashowane scryptem, sesja w ciasteczku httpOnly); rejestracja z mailem, datą urodzenia (min. 16 lat) i linkiem potwierdzającym |
 | `/haslo` | reset hasła linkiem z maila |
 | `/profil` | zdjęcie profilowe, opis „O mnie”, zmiana maila i hasła |
+| `/sklepy` | mapa i lista zweryfikowanych sklepów płytowych (Leaflet + OpenStreetMap), filtr miasta |
+| `/sklepy/[slug]` | strona sklepu: adres, godziny, mapa, oferta z wyszukiwarką, filtrem stanu i sortowaniem |
+| `/sklep/zaloz` | zgłoszenie sklepu (konto użytkownika z potwierdzonym mailem; jeden sklep na konto) |
+| `/sklep/panel` | panel sklepu: zamówienia ze zmianą statusu, asortyment (płyty z katalogu z ceną, liczbą sztuk i stanem), dane sklepu |
+| `/koszyk`, `/zamowienia` | koszyk podzielony na sklepy, zamówienie z odbiorem lub wysyłką, lista zamówień kupującego |
+| `/admin/sklepy` | weryfikacja sklepów przez administratorów (ADMIN_USERS) |
 
 Model danych (`lib/db.ts`):
 
 - `albums` – album („master”), należy do `artists`, ma wiele `genres` (przez `album_genres`) i `tracks`
 - `releases` – konkretne wydania albumu: wytwórnia, nr katalogowy, kraj, rok, format, kolor winylu, uwagi, własna okładka
 - `shelf` – półka użytkownika na poziomie albumu: status, ocena, opinia
+- `shops`, `shop_items` – sklepy (adres ze współrzędnymi, status weryfikacji) i ich asortyment (cena w groszach, sztuki, stan płyty)
+- `cart`, `orders`, `order_items` – koszyk i zamówienia; złożenie zamówienia rezerwuje sztuki, anulowanie je zwraca. Płatność poza Vinyle (przy odbiorze lub przelewem)
 - `user_releases` – które konkretne wydania użytkownik ma lub chce kupić (oznaczenie wydania jako „Mam” ustawia też album jako posiadany)
 
 Stack: Next.js 15 (App Router, Server Components, Server Actions), React 19, SQLite przez better-sqlite3. Bez zewnętrznych usług.

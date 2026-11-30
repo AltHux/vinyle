@@ -49,3 +49,25 @@ export function buttonMail(intro: string, button: string, url: string, outro: st
 </div>`;
   return { text, html };
 }
+
+/** Mail z kilkoma akapitami (pusta linia = nowy akapit) i opcjonalnym przyciskiem. */
+export function textMail(body: string, button?: { label: string; url: string }) {
+  const paras = body.trim().split(/\n{2,}/);
+  const text = `${body.trim()}${button ? `\n\n${button.label}: ${button.url}` : ''}\n\n– Vinyle`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#222;line-height:1.5">
+<h2 style="font-family:Georgia,serif">Vinyle</h2>
+${paras.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('\n')}
+${button ? `<p><a href="${esc(button.url)}" style="display:inline-block;background:#a259ff;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${esc(button.label)}</a></p>` : ''}
+</div>`;
+  return { text, html };
+}
+
+/** Wysyłka, która nie przerywa akcji, gdy mail nie wyjdzie (błąd trafia do logów). */
+export async function trySendMail(m: { to: string | null | undefined; subject: string; text: string; html: string }) {
+  if (!m.to) return;
+  try {
+    await sendMail({ ...m, to: m.to });
+  } catch (e) {
+    console.error(`[mail] ${m.subject} → ${m.to}: ${(e as Error).message}`);
+  }
+}

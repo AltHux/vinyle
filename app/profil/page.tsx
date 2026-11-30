@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { changeEmail, changePassword, removeAvatar, updateProfile, uploadAvatar } from '@/app/actions';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { SHOP_STATUS_LABEL, shopOf } from '@/lib/shops';
 
 export const metadata = { title: 'Mój profil' };
 
@@ -18,6 +19,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ h
     created_at: string;
   };
 
+  const shop = shopOf(user.id);
+  const orders = (db.prepare('SELECT COUNT(*) n FROM orders WHERE buyer_id = ?').get(user.id) as { n: number }).n;
+
   return (
     <div className="form-page">
       <h1>Mój profil</h1>
@@ -31,6 +35,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ h
           <Link href={`/u/${user.username}`} style={{ color: 'var(--accent)' }}>Zobacz publiczny profil i półkę</Link>
         </div>
       </section>
+
+      <section className="panel shop-cta">
+        {shop ? (
+          <>
+            <div>
+              <h3 style={{ marginBottom: 4 }}>Mój sklep: {shop.name}</h3>
+              <span className="muted small">Status: {SHOP_STATUS_LABEL[shop.status]}</span>
+            </div>
+            <Link href="/sklep/panel" className="btn btn-small">Panel sklepu</Link>
+          </>
+        ) : (
+          <>
+            <div>
+              <h3 style={{ marginBottom: 4 }}>Prowadzisz sklep z płytami?</h3>
+              <span className="muted small">Pokaż go na mapie, dodaj płyty z cenami i przyjmuj zamówienia. Bezpłatnie.</span>
+            </div>
+            <Link href="/sklep/zaloz" className="btn btn-small">Załóż konto sklepu</Link>
+          </>
+        )}
+      </section>
+      {orders > 0 && (
+        <p className="small"><Link href="/zamowienia" style={{ color: 'var(--accent)' }}>Moje zamówienia ({orders})</Link></p>
+      )}
 
       <section className="panel">
         <h3>Zdjęcie profilowe</h3>

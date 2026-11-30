@@ -131,25 +131,128 @@ function migrate(db: Database.Database) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       finished_at TEXT
     );
+    -- Komentarze pod płytą w katalogu (dyskusja; wielu na użytkownika, w odróżnieniu od jednej opinii z półki)
+    CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY,
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_comments_album ON comments(album_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id, created_at);
+    -- Sklepy płytowe: konto sklepu przypięte do konta użytkownika (jeden sklep na osobę), widoczne po weryfikacji przez admina
+    CREATE TABLE IF NOT EXISTS shops (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      description TEXT,
+      street TEXT NOT NULL,
+      postal_code TEXT NOT NULL,
+      city TEXT NOT NULL,
+      lat REAL,
+      lng REAL,
+      phone TEXT,
+      email TEXT,
+      website TEXT,
+      hours TEXT,
+      nip TEXT,
+      bank_account TEXT,
+      pickup INTEGER NOT NULL DEFAULT 1,
+      shipping INTEGER NOT NULL DEFAULT 0,
+      shipping_price INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'suspended')),
+      status_note TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      approved_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_shops_status ON shops(status, city);
+    -- Asortyment: płyta z katalogu (opcjonalnie konkretne wydanie), cena w groszach, liczba sztuk, stan
+    CREATE TABLE IF NOT EXISTS shop_items (
+      id INTEGER PRIMARY KEY,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      release_id INTEGER REFERENCES releases(id) ON DELETE SET NULL,
+      price INTEGER NOT NULL CHECK (price > 0),
+      quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+      condition TEXT NOT NULL DEFAULT 'nowa',
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_shop_items_shop ON shop_items(shop_id);
+    CREATE INDEX IF NOT EXISTS idx_shop_items_album ON shop_items(album_id);
+    CREATE TABLE IF NOT EXISTS cart (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item_id INTEGER NOT NULL REFERENCES shop_items(id) ON DELETE CASCADE,
+      quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+      added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, item_id)
+    );
+    -- Zamówienia: płatność poza Vinyle (przy odbiorze albo przelewem na konto sklepu); sztuki rezerwowane przy złożeniu
+    CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      buyer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'nowe' CHECK (status IN ('nowe', 'przyjete', 'gotowe', 'wyslane', 'zrealizowane', 'anulowane')),
+      delivery TEXT NOT NULL CHECK (delivery IN ('odbior', 'wysylka')),
+      buyer_name TEXT NOT NULL,
+      buyer_email TEXT NOT NULL,
+      buyer_phone TEXT,
+      address TEXT,
+      note TEXT,
+      items_total INTEGER NOT NULL,
+      shipping_price INTEGER NOT NULL DEFAULT 0,
+      shop_note TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_orders_shop ON orders(shop_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_id, created_at);
+    CREATE TABLE IF NOT EXISTS order_items (
+      id INTEGER PRIMARY KEY,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      item_id INTEGER REFERENCES shop_items(id) ON DELETE SET NULL,
+      album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      details TEXT,
+      price INTEGER NOT NULL,
+      quantity INTEGER NOT NULL
+    );
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
+}
+
+/** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */
+function retryBusy<T>(fn: () => T): T {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return fn();
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'SQLITE_BUSY' || attempt >= 30) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200 + Math.random() * 300);
+    }
+  }
 }
 
 function open() {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new Database(DB_PATH);
   db.pragma('busy_timeout = 5000');
-  db.pragma('journal_mode = WAL');
+  retryBusy(() => db.pragma('journal_mode = WAL'));
   db.pragma('foreign_keys = ON');
   // Kilka procesów (np. workery buildu) może startować równocześnie na tej samej bazie,
   // więc schemat, migracje i dane startowe idą w jednej transakcji z blokadą zapisu
-  db.transaction(() => {
-    db.exec(SCHEMA);
-    migrate(db);
-    const { n } = db.prepare('SELECT COUNT(*) AS n FROM genres').get() as { n: number };
-    if (n === 0) seed(db);
-  }).immediate();
+  retryBusy(() =>
+    db.transaction(() => {
+      db.exec(SCHEMA);
+      migrate(db);
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM genres').get() as { n: number };
+      if (n === 0) seed(db);
+    }).immediate(),
+  );
   return db;
 }
 
@@ -168,12 +271,15 @@ export function slugify(s: string) {
     .slice(0, 80) || 'x';
 }
 
-export function uniqueSlug(table: 'albums' | 'artists', base: string) {
+export function uniqueSlug(table: 'albums' | 'artists' | 'shops', base: string) {
   let slug = slugify(base);
   const exists = db.prepare(`SELECT 1 FROM ${table} WHERE slug = ?`);
   for (let i = 2; exists.get(slug); i++) slug = `${slugify(base)}-${i}`;
   return slug;
 }
+
+/** Najdłuższy dozwolony komentarz pod płytą (znaki). */
+export const COMMENT_MAX = 2000;
 
 export type Status = 'mam' | 'chce' | 'sluchalem';
 export const STATUS_LABEL: Record<Status, string> = {

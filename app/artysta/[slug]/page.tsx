@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { ALBUM_CARD_SQL, db, type AlbumCard } from '@/lib/db';
 import { AlbumGrid } from '@/components/AlbumGrid';
+import { plural } from '@/lib/plural';
 
 type Artist = { id: number; name: string; country: string | null };
 
@@ -16,7 +17,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
   return (
     <>
       <h1>{artist.name}</h1>
-      <p className="muted">{[artist.country, `${albums.length} ${albums.length === 1 ? 'płyta' : 'płyt'} w bazie`].filter(Boolean).join(' · ')}</p>
+      <p className="muted">{[artist.country, `${albums.length} ${plural(albums.length, 'płyta', 'płyty', 'płyt')} w bazie`].filter(Boolean).join(' · ')}</p>
       <h2>Dyskografia</h2>
       <AlbumGrid albums={albums} />
     </>

@@ -3,6 +3,7 @@ import { ALBUM_CARD_SQL, db, type AlbumCard } from '@/lib/db';
 import { AlbumGrid } from '@/components/AlbumGrid';
 import { Cover } from '@/components/Cover';
 import { currentUser } from '@/lib/auth';
+import { plural } from '@/lib/plural';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,10 +30,10 @@ export default async function Home() {
             upolować, oceniaj i dziel się opiniami.
           </p>
           <div className="stats">
-            <div><b>{stats.albums}</b><span className="muted small">płyt</span></div>
-            <div><b>{stats.releases}</b><span className="muted small">wydań</span></div>
-            <div><b>{stats.artists}</b><span className="muted small">wykonawców</span></div>
-            <div><b>{stats.users}</b><span className="muted small">kolekcjonerów</span></div>
+            <div><b>{stats.albums}</b><span className="muted small">{plural(stats.albums, 'płyta', 'płyty', 'płyt')}</span></div>
+            <div><b>{stats.releases}</b><span className="muted small">{plural(stats.releases, 'wydanie', 'wydania', 'wydań')}</span></div>
+            <div><b>{stats.artists}</b><span className="muted small">{plural(stats.artists, 'wykonawca', 'wykonawcy', 'wykonawców')}</span></div>
+            <div><b>{stats.users}</b><span className="muted small">{plural(stats.users, 'kolekcjoner', 'kolekcjonerzy', 'kolekcjonerów')}</span></div>
           </div>
           <div className="hero-actions">
             {user ? (
