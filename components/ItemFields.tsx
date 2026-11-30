@@ -10,9 +10,11 @@ export function releaseLabel(r: Release) {
 export function ItemFields({
   releases,
   item,
+  releaseId,
   idPrefix = 'it',
 }: {
   releases?: Release[];
+  releaseId?: number | null;
   item?: { price: number; quantity: number; condition: string; note: string | null };
   idPrefix?: string;
 }) {
@@ -22,7 +24,7 @@ export function ItemFields({
       {releases && releases.length > 0 && (
         <div className="field">
           <label htmlFor={id('release')}>Wydanie</label>
-          <select id={id('release')} name="release_id" defaultValue="">
+          <select id={id('release')} name="release_id" defaultValue={releaseId ?? ''}>
             <option value="">— nie podaję konkretnego wydania —</option>
             {releases.map((r) => <option key={r.id} value={r.id}>{releaseLabel(r)}</option>)}
           </select>

@@ -21,6 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
+      { name: 'Skanuj płytę', short_name: 'Skanuj', url: '/sklep/skanuj?auto=1', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Moja półka', url: '/polka', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Dodaj płytę', url: '/dodaj', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Katalog', url: '/plyty', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },

@@ -57,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <>
                   <Link href="/polka" className="nav-tab">Moja półka</Link>
                   {shop && (
-                    <Link href="/sklep/panel">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
+                    <Link href="/sklep/panel" className="nav-tab">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
                   )}
                   {admin && <Link href="/admin/import">Import</Link>}
                   {admin && pending > 0 && (
@@ -67,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <Link href="/koszyk" className="cart-link" title="Koszyk">Koszyk<span className="badge">{cart}</span></Link>
                   )}
                   <Link href="/dodaj" className="btn btn-small nav-tab">+ Dodaj płytę</Link>
-                  <Link href="/profil" className="who nav-tab" title="Mój profil">
+                  <Link href="/profil" className={shop ? 'who' : 'who nav-tab'} title="Mój profil">
                     <Avatar username={user.username} avatar={user.avatar} size={30} />
                   </Link>
                   <form action={logout}>
@@ -89,7 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <a href="https://www.discogs.com" target="_blank" rel="noreferrer">Discogs</a>. Vinyle używa Discogs API, ale nie jest
           powiązane z Discogs ani przez nie wspierane.
         </footer>
-        <TabBar zalogowany={!!user} />
+        <TabBar zalogowany={!!user} sklep={!!shop} />
         <ServiceWorker />
       </body>
     </html>

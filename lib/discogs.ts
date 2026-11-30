@@ -39,7 +39,7 @@ export type ImportParams =
   | { mode: 'ids'; ids: number[] };
 
 type Master = {
-  id: number;
+  id: number | null;
   title: string;
   year?: number;
   artists?: { name: string }[];
@@ -133,7 +133,7 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
       .get(master.id, artistId, master.title) as { id: number; cover_url: string | null } | undefined;
     let created = false;
     if (album) {
-      db.prepare('UPDATE albums SET discogs_master_id = ?, cover_url = COALESCE(cover_url, ?), year = COALESCE(year, ?) WHERE id = ?')
+      db.prepare('UPDATE albums SET discogs_master_id = COALESCE(?, discogs_master_id), cover_url = COALESCE(cover_url, ?), year = COALESCE(year, ?) WHERE id = ?')
         .run(master.id, cover, master.year || null, album.id);
     } else {
       const id = Number(
@@ -266,4 +266,118 @@ export function startImport(params: ImportParams, userId: number) {
     }
   })();
   return jobId;
+}
+
+// ---------- Wyszukiwanie po kodzie kreskowym (aplikacja sklepu) ----------
+
+/** Kod z czytnika lub wpisany ręcznie → EAN-13 (UPC-A dostaje zero z przodu) albo EAN-8; null przy złym kodzie. */
+export function normalizeBarcode(raw: string): string | null {
+  const d = raw.replace(/\D/g, '');
+  if (d.length === 12) return `0${d}`;
+  if (d.length === 13 || d.length === 8) return d;
+  return null;
+}
+
+type SearchRelease = { id: number; type: string; master_id?: number; format?: string[] };
+type FullRelease = {
+  id: number;
+  title: string;
+  master_id?: number;
+  artists?: { name: string }[];
+  year?: number;
+  country?: string;
+  genres?: string[];
+  styles?: string[];
+  tracklist?: Master['tracklist'];
+  images?: Master['images'];
+  labels?: { name: string; catno?: string }[];
+  formats?: { name: string; descriptions?: string[] }[];
+};
+
+export type BarcodeHit = { albumId: number; releaseId: number | null; fromDiscogs: boolean };
+
+const releaseByDiscogs = (id: number) =>
+  db.prepare('SELECT id, album_id FROM releases WHERE discogs_release_id = ?').get(id) as { id: number; album_id: number } | undefined;
+
+/**
+ * Szuka płyty po kodzie kreskowym: najpierw w katalogu Vinyle, potem w Discogs.
+ * Płytę znalezioną w Discogs od razu importuje do katalogu (album ze wszystkimi wydaniami winylowymi).
+ */
+export async function findByBarcode(code: string, userId: number): Promise<BarcodeHit | null> {
+  const local = db.prepare('SELECT id, album_id FROM releases WHERE barcode = ? LIMIT 1').get(code) as
+    | { id: number; album_id: number }
+    | undefined;
+  if (local) return { albumId: local.album_id, releaseId: local.id, fromDiscogs: false };
+
+  // Discogs zapisuje kody różnie (ze spacjami, UPC bez zera z przodu), więc próbujemy obu wariantów
+  let hits: SearchRelease[] = [];
+  for (const v of code.length === 13 && code.startsWith('0') ? [code, code.slice(1)] : [code]) {
+    const q = new URLSearchParams({ barcode: v, type: 'release', per_page: '25' });
+    hits = (await api<{ results: SearchRelease[] }>(`/database/search?${q}`)).results.filter((r) => r.type === 'release');
+    if (hits.length) break;
+  }
+  if (hits.length === 0) return null;
+  const hit = hits.find((h) => h.format?.includes('Vinyl')) ?? hits[0];
+
+  let rel = releaseByDiscogs(hit.id);
+  if (!rel && hit.master_id && !db.prepare('SELECT 1 FROM albums WHERE discogs_master_id = ?').get(hit.master_id)) {
+    const master = await api<Master>(`/masters/${hit.master_id}`);
+    const versions = await api<{ versions: Version[] }>(
+      `/masters/${hit.master_id}/versions?format=Vinyl&sort=released&sort_order=asc&per_page=${MAX_VERSIONS}`,
+    );
+    saveMaster(master, versions.versions ?? [], userId);
+    rel = releaseByDiscogs(hit.id);
+  }
+  let albumId = rel?.album_id;
+  if (!rel) {
+    // Wydania nie ma wśród wersji mastera (albo płyta nie ma mastera): dodajemy je z pełnych danych wydania
+    const full = await api<FullRelease>(`/releases/${hit.id}`);
+    const label = full.labels?.[0];
+    const version: Version = {
+      id: full.id,
+      label: label?.name,
+      catno: label?.catno,
+      country: full.country,
+      released: full.year ? String(full.year) : undefined,
+      format: full.formats?.flatMap((f) => [f.name, ...(f.descriptions ?? [])]).join(', '),
+      major_formats: full.formats?.map((f) => f.name),
+    };
+    const master: Master = {
+      id: full.master_id ?? null,
+      title: full.title,
+      year: full.year,
+      artists: full.artists,
+      genres: full.genres,
+      styles: full.styles,
+      tracklist: full.tracklist,
+      images: full.images,
+    };
+    saveMaster(master, [{ ...version, major_formats: undefined }], userId);
+    rel = releaseByDiscogs(hit.id);
+    if (!rel) {
+      // To samo wydanie było już wpisane ręcznie (ten sam numer katalogowy): dopinamy do niego Discogs
+      const artistName = cleanArtist(full.artists?.[0]?.name ?? 'Nieznany wykonawca');
+      const album = db
+        .prepare(
+          `SELECT a.id FROM albums a JOIN artists ar ON ar.id = a.artist_id
+           WHERE (? IS NOT NULL AND a.discogs_master_id = ?) OR (ar.name = ? AND a.title = ? COLLATE NOCASE)`,
+        )
+        .get(full.master_id ?? null, full.master_id ?? null, artistName, full.title) as { id: number } | undefined;
+      albumId = album?.id;
+      if (album && version.catno) {
+        const same = db
+          .prepare("SELECT id FROM releases WHERE album_id = ? AND replace(lower(catalog_no), ' ', '') = ? AND discogs_release_id IS NULL")
+          .get(album.id, version.catno.replace(/\s/g, '').toLowerCase()) as { id: number } | undefined;
+        if (same) {
+          db.prepare('UPDATE releases SET discogs_release_id = ? WHERE id = ?').run(full.id, same.id);
+          rel = { id: same.id, album_id: album.id };
+        }
+      }
+    }
+  }
+  if (rel) {
+    db.prepare('UPDATE releases SET barcode = COALESCE(barcode, ?) WHERE id = ?').run(code, rel.id);
+    return { albumId: rel.album_id, releaseId: rel.id, fromDiscogs: true };
+  }
+  return albumId ? { albumId, releaseId: null, fromDiscogs: true } : null;
 }
