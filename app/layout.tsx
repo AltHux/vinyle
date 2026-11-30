@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { currentUser, isAdmin } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { Avatar } from '@/components/Avatar';
+import { cartCount, pendingShops, shopOf } from '@/lib/shops';
 import { logout } from './actions';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -20,6 +22,13 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  const admin = isAdmin(user);
+  const shop = user ? shopOf(user.id) : undefined;
+  const cart = user ? cartCount(user.id) : 0;
+  const pending = admin ? pendingShops() : 0;
+  const freshOrders = shop
+    ? (db.prepare("SELECT COUNT(*) n FROM orders WHERE shop_id = ? AND status = 'nowe'").get(shop.id) as { n: number }).n
+    : 0;
   return (
     <html lang="pl" className={sans.variable}>
       <body>
@@ -34,10 +43,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav className="nav">
               <Link href="/plyty">Katalog</Link>
               <Link href="/gatunki">Gatunki</Link>
+              <Link href="/sklepy">Sklepy</Link>
               {user ? (
                 <>
                   <Link href="/polka">Moja półka</Link>
-                  {isAdmin(user) && <Link href="/admin/import">Import</Link>}
+                  {shop && (
+                    <Link href="/sklep/panel">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
+                  )}
+                  {admin && <Link href="/admin/import">Import</Link>}
+                  {admin && pending > 0 && (
+                    <Link href="/admin/sklepy">Weryfikacja<span className="badge">{pending}</span></Link>
+                  )}
+                  {cart > 0 && (
+                    <Link href="/koszyk" className="cart-link" title="Koszyk">Koszyk<span className="badge">{cart}</span></Link>
+                  )}
                   <Link href="/dodaj" className="btn btn-small">+ Dodaj płytę</Link>
                   <Link href="/profil" className="who" title="Mój profil">
                     <Avatar username={user.username} avatar={user.avatar} size={30} />

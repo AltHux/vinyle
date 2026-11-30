@@ -9,6 +9,10 @@ import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
 import { addRelease, deleteComment, saveShelf, setCover, toggleRelease } from '@/app/actions';
 import { plural } from '@/lib/plural';
+import { addItem } from '@/app/shop-actions';
+import { CartButton } from '@/components/CartButton';
+import { ItemFields, releaseLabel } from '@/components/ItemFields';
+import { CONDITION_SHORT, CONDITIONS, shopOf, zl, type Condition } from '@/lib/shops';
 
 type Album = {
   id: number; title: string; slug: string; year: number | null; description: string | null; cover_url: string | null;
@@ -86,6 +90,26 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       : [],
   );
   const loginHref = `/logowanie?next=/plyta/${album.slug}`;
+
+  // Oferty zweryfikowanych sklepów, od najtańszej
+  const offers = db
+    .prepare(
+      `SELECT i.id, i.price, i.quantity, i.condition, i.note, i.release_id, s.owner_id, s.name shop, s.slug shop_slug, s.city,
+              s.pickup, s.shipping, (SELECT quantity FROM cart c WHERE c.item_id = i.id AND c.user_id = ?) in_cart
+       FROM shop_items i JOIN shops s ON s.id = i.shop_id
+       WHERE i.album_id = ? AND i.quantity > 0 AND s.status = 'approved' ORDER BY i.price`,
+    )
+    .all(user?.id ?? 0, album.id) as {
+      id: number; price: number; quantity: number; condition: Condition; note: string | null; release_id: number | null; owner_id: number;
+      shop: string; shop_slug: string; city: string; pickup: number; shipping: number; in_cart: number | null;
+    }[];
+  const myShop = user ? shopOf(user.id) : undefined;
+  const myOffers = myShop
+    ? (db.prepare('SELECT price, quantity, condition FROM shop_items WHERE shop_id = ? AND album_id = ? ORDER BY price').all(myShop.id, album.id) as {
+        price: number; quantity: number; condition: Condition;
+      }[])
+    : [];
+  const releaseById = new Map(releases.map((r) => [r.id, r]));
 
   const { hue, hue2 } = coverHues(album.title, album.artist);
   const heroStyle = {
@@ -171,6 +195,24 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
               </p>
             )}
           </div>
+          {myShop && (
+            <div className="panel">
+              <h3>Mój sklep: {myShop.name}</h3>
+              {myOffers.length > 0 && (
+                <p className="small muted" style={{ marginTop: 0 }}>
+                  Masz już: {myOffers.map((o) => `${CONDITION_SHORT[o.condition]} ${zl(o.price)} (${o.quantity} szt.)`).join(', ')}.{' '}
+                  <Link href={`/sklep/panel?tab=asortyment&f=${encodeURIComponent(album.title)}`} style={{ color: 'var(--accent)' }}>Edytuj</Link>
+                </p>
+              )}
+              <details open={myOffers.length === 0}>
+                <summary className="small">Dodaj do mojego sklepu</summary>
+                <ActionForm action={addItem} submit="Dodaj do asortymentu">
+                  <input type="hidden" name="album_id" value={album.id} />
+                  <ItemFields releases={releases} idPrefix="shop" />
+                </ActionForm>
+              </details>
+            </div>
+          )}
         </div>
 
         <div>
@@ -182,6 +224,37 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
             <div><dt>Komentarze</dt><dd><a href="#komentarze">{comments.length}</a></dd></div>
           </dl>
           {album.description && <p className="description">{album.description}</p>}
+
+          {offers.length > 0 && (
+            <section className="offers" id="sklepy">
+              <h2 style={{ marginTop: 8 }}>
+                Kup w sklepie <span className="count">{offers.length}</span>
+                <span className="muted small" style={{ fontWeight: 600, letterSpacing: 0, marginLeft: 10 }}>od {zl(offers[0].price)}</span>
+              </h2>
+              <ul className="offer-list">
+                {offers.map((o) => {
+                  const r = o.release_id ? releaseById.get(o.release_id) : undefined;
+                  return (
+                    <li key={o.id}>
+                      <span className="shop-badge" aria-hidden>{o.shop.slice(0, 1)}</span>
+                      <div className="offer-list-main">
+                        <div><Link href={`/sklepy/${o.shop_slug}`}><b>{o.shop}</b></Link> <span className="muted small">· {o.city}</span></div>
+                        <div className="small muted">
+                          <span className={`tag ${o.condition === 'nowa' ? 'tag-new' : 'tag-cond'}`} title={CONDITIONS[o.condition]}>{CONDITION_SHORT[o.condition]}</span>{' '}
+                          {r ? releaseLabel(r) : null}
+                          {o.note && <> · {o.note}</>}
+                          {' · '}{[o.pickup ? 'odbiór' : null, o.shipping ? 'wysyłka' : null].filter(Boolean).join(', ')}
+                          {o.quantity <= 2 && <span className="low-stock"> · {o.quantity === 1 ? 'ostatnia sztuka' : `ostatnie ${o.quantity} szt.`}</span>}
+                        </div>
+                      </div>
+                      <b className="price">{zl(o.price)}</b>
+                      <CartButton itemId={o.id} inCart={o.in_cart} stock={o.quantity} own={o.owner_id === user?.id} back={`/plyta/${album.slug}#sklepy`} logged={Boolean(user)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {tracks.length > 0 && (
             <>
