@@ -105,7 +105,8 @@ export async function requestPasswordReset(_: FormState, fd: FormData): Promise<
   const email = str(fd, 'email').toLowerCase();
   const ok = { ok: 'Jeśli na ten adres jest konto, wysłaliśmy link do ustawienia nowego hasła. Sprawdź też folder spam.' };
   if (!EMAIL_RE.test(email)) return { error: 'Podaj prawidłowy adres e-mail.' };
-  const row = db.prepare('SELECT id FROM users WHERE email = ? AND email_verified_at IS NOT NULL').get(email) as
+  // Także niepotwierdzony adres: link trafia na ten adres, więc kliknięcie go jednocześnie potwierdza
+  const row = db.prepare('SELECT id FROM users WHERE email = ?').get(email) as
     | { id: number }
     | undefined;
   if (!row || recentlySent(row.id, 'reset')) return ok;
@@ -125,6 +126,8 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
   if (password !== String(fd.get('password2') ?? '')) return { error: 'Hasła się różnią.' };
   db.transaction(() => {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), t.user_id);
+    db.prepare('UPDATE users SET email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP) WHERE id = ? AND email = ?')
+      .run(t.user_id, t.email);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(t.user_id);
   })();
   deleteTokens(t.user_id, 'reset');
