@@ -2,10 +2,19 @@ import Link from 'next/link';
 import type { AlbumCard } from '@/lib/db';
 import { Cover } from './Cover';
 
-export function AlbumGrid({ albums, badge }: { albums: AlbumCard[]; badge?: (a: AlbumCard) => React.ReactNode }) {
+export function AlbumGrid({
+  albums,
+  badge,
+  row = false,
+}: {
+  albums: AlbumCard[];
+  badge?: (a: AlbumCard) => React.ReactNode;
+  /** Jeden poziomy, przewijany rząd zamiast siatki. */
+  row?: boolean;
+}) {
   if (albums.length === 0) return <p className="muted">Brak płyt.</p>;
   return (
-    <ul className="grid">
+    <ul className={row ? 'grid row-scroll' : 'grid'}>
       {albums.map((a) => (
         <li key={a.id} className="card">
           <Link href={`/plyta/${a.slug}`} className="card-link">

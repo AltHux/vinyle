@@ -10,6 +10,13 @@ function hash(s: string) {
   return h >>> 0;
 }
 
+/** Kolory generowanej okładki; strona płyty barwi nimi tło nagłówka. */
+export function coverHues(title: string, artist: string) {
+  const h = hash(artist + title);
+  const hue = h % 360;
+  return { h, hue, hue2: (hue + 40 + ((h >>> 9) % 80)) % 360 };
+}
+
 /** Okładka płyty. Bez adresu obrazka rysuje generowaną okładkę z tytułem. */
 export function Cover({ title, artist, url, size = 'md' }: { title: string; artist: string; url?: string | null; size?: 'sm' | 'md' | 'lg' }) {
   if (url) {
@@ -19,9 +26,7 @@ export function Cover({ title, artist, url, size = 'md' }: { title: string; arti
       </div>
     );
   }
-  const h = hash(artist + title);
-  const hue = h % 360;
-  const hue2 = (hue + 40 + ((h >>> 9) % 80)) % 360;
+  const { h, hue, hue2 } = coverHues(title, artist);
   const pattern = (h >>> 17) % 3;
   return (
     <div
