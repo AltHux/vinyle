@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db, STATUS_LABEL, type Status } from '@/lib/db';
 import { currentUser } from '@/lib/auth';
-import { Cover } from '@/components/Cover';
+import { Cover, coverHues } from '@/components/Cover';
 import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
 import { addRelease, saveShelf, setCover, toggleRelease } from '@/app/actions';
@@ -72,10 +72,17 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
   );
   const loginHref = `/logowanie?next=/plyta/${album.slug}`;
 
+  const { hue, hue2 } = coverHues(album.title, album.artist);
+  const heroStyle = {
+    ['--h1' as string]: hue,
+    ['--h2' as string]: hue2,
+    ['--backdrop' as string]: album.cover_url ? `url(${JSON.stringify(album.cover_url)})` : undefined,
+  };
+
   return (
     <>
-      <div className="album">
-        <div className="album-side">
+      <header className="album-hero" style={heroStyle}>
+        <div>
           <Cover title={album.title} artist={album.artist} url={album.cover_url} size="lg" />
           {user && (
             <details style={{ marginTop: 10 }} className="small">
@@ -87,7 +94,29 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
               </form>
             </details>
           )}
+        </div>
+        <div>
+          <span className="eyebrow">Album</span>
+          <h1>{album.title}</h1>
+          <div className="album-artist">
+            <Link href={`/artysta/${album.artist_slug}`}>{album.artist}</Link>
+            {album.year && <> · {album.year}</>}
+          </div>
+          <div className="big-rating">
+            {stats.avg != null ? (
+              <><b>{stats.avg.toFixed(1)}</b><span className="muted">/ 10 · {stats.ratings} {stats.ratings === 1 ? 'ocena' : 'ocen'}</span></>
+            ) : (
+              <span className="muted">Brak ocen</span>
+            )}
+          </div>
+          <div className="chips">
+            {genres.map((g) => <Link key={g.slug} href={`/plyty?g=${g.slug}`} className="chip">{g.name}</Link>)}
+          </div>
+        </div>
+      </header>
 
+      <div className="album">
+        <div className="album-side">
           <div className="panel">
             <h3>Na mojej półce</h3>
             {user ? (
@@ -130,28 +159,13 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
         </div>
 
         <div>
-          <h1>{album.title}</h1>
-          <div className="album-artist">
-            <Link href={`/artysta/${album.artist_slug}`}>{album.artist}</Link>
-            {album.year && <> · {album.year}</>}
-          </div>
-          <div className="big-rating">
-            {stats.avg != null ? (
-              <><b>{stats.avg.toFixed(1)}</b><span className="muted">/ 10 · {stats.ratings} {stats.ratings === 1 ? 'ocena' : 'ocen'}</span></>
-            ) : (
-              <span className="muted">Brak ocen</span>
-            )}
-          </div>
-          <div className="chips">
-            {genres.map((g) => <Link key={g.slug} href={`/plyty?g=${g.slug}`} className="chip">{g.name}</Link>)}
-          </div>
           <dl className="facts">
-            <dt>Mają</dt><dd>{stats.mam ?? 0} os.</dd>
-            <dt>Chcą kupić</dt><dd>{stats.chce ?? 0} os.</dd>
-            <dt>Słuchali</dt><dd>{stats.sluchalem ?? 0} os.</dd>
-            <dt>Wydań w bazie</dt><dd>{releases.length}</dd>
+            <div><dt>Mają</dt><dd>{stats.mam ?? 0}</dd></div>
+            <div><dt>Chcą kupić</dt><dd>{stats.chce ?? 0}</dd></div>
+            <div><dt>Słuchali</dt><dd>{stats.sluchalem ?? 0}</dd></div>
+            <div><dt>Wydania</dt><dd>{releases.length}</dd></div>
           </dl>
-          {album.description && <p>{album.description}</p>}
+          {album.description && <p className="description">{album.description}</p>}
 
           {tracks.length > 0 && (
             <>

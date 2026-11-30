@@ -22,6 +22,7 @@ export default async function Home() {
     <>
       <section className="hero">
         <div>
+          <span className="eyebrow">Baza płyt winylowych</span>
           <h1>Twoja kolekcja winyli w jednym miejscu</h1>
           <p>
             Przeglądaj bazę płyt z podziałem na gatunki i wydania, oznaczaj, co już stoi na półce, a co chcesz
@@ -33,12 +34,14 @@ export default async function Home() {
             <div><b>{stats.artists}</b><span className="muted small">wykonawców</span></div>
             <div><b>{stats.users}</b><span className="muted small">kolekcjonerów</span></div>
           </div>
-          {user ? (
-            <Link href="/polka" className="btn">Przejdź do mojej półki</Link>
-          ) : (
-            <Link href="/rejestracja" className="btn">Załóż konto i zacznij kolekcję</Link>
-          )}{' '}
-          <Link href="/plyty" className="btn btn-ghost">Przeglądaj katalog</Link>
+          <div className="hero-actions">
+            {user ? (
+              <Link href="/polka" className="btn">Przejdź do mojej półki</Link>
+            ) : (
+              <Link href="/rejestracja" className="btn">Załóż konto i zacznij kolekcję</Link>
+            )}
+            <Link href="/plyty" className="btn btn-ghost">Przeglądaj katalog</Link>
+          </div>
         </div>
         <div className="hero-stack" aria-hidden>
           {popular.slice(0, 9).map((a) => (
@@ -49,7 +52,7 @@ export default async function Home() {
 
       <div className="section-head">
         <h2>Gatunki</h2>
-        <Link href="/gatunki" className="small">Wszystkie →</Link>
+        <Link href="/gatunki" className="small">Wszystkie</Link>
       </div>
       <div className="chips">
         {genres.map((g) => (
@@ -61,15 +64,15 @@ export default async function Home() {
 
       <div className="section-head">
         <h2>Najpopularniejsze w kolekcjach</h2>
-        <Link href="/plyty?sort=popularne" className="small">Więcej →</Link>
+        <Link href="/plyty?sort=popularne" className="small">Pokaż wszystko</Link>
       </div>
-      <AlbumGrid albums={popular} />
+      <AlbumGrid albums={popular} row />
 
       <div className="section-head">
         <h2>Ostatnio dodane</h2>
-        <Link href="/plyty?sort=nowe" className="small">Więcej →</Link>
+        <Link href="/plyty?sort=nowe" className="small">Pokaż wszystko</Link>
       </div>
-      <AlbumGrid albums={newest} />
+      <AlbumGrid albums={newest} row />
     </>
   );
 }

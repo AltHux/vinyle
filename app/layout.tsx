@@ -3,9 +3,15 @@ import Link from 'next/link';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { Avatar } from '@/components/Avatar';
 import { logout } from './actions';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
+// Czcionka pobierana przy buildzie i serwowana z naszej domeny (bez zapytań do Google u użytkownika)
+const sans = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
+
 export const dynamic = 'force-dynamic';
+
+export const viewport = { themeColor: '#0a0a0d' };
 
 export const metadata: Metadata = {
   title: { default: 'Vinyle – baza płyt winylowych', template: '%s · Vinyle' },
@@ -15,7 +21,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   return (
-    <html lang="pl">
+    <html lang="pl" className={sans.variable}>
       <body>
         <header className="topbar">
           <div className="wrap topbar-inner">
