@@ -224,6 +224,8 @@ function migrate(db: Database.Database) {
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
   // Kod kreskowy wydania (EAN-13, same cyfry), uzupełniany przy skanowaniu w aplikacji sklepu
+  if (!has('releases', 'bn_id')) db.exec('ALTER TABLE releases ADD COLUMN bn_id INTEGER');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_releases_bn ON releases(bn_id)');
   if (!has('releases', 'barcode')) db.exec('ALTER TABLE releases ADD COLUMN barcode TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_releases_barcode ON releases(barcode)');
 }
