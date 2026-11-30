@@ -239,7 +239,10 @@ function Stock({ shopId, q, f }: { shopId: number; q: string; f: string }) {
   return (
     <div className="stock">
       <section className="panel" style={{ marginTop: 0 }}>
-        <h3>Dodaj płytę z katalogu</h3>
+        <div className="stock-add-head">
+          <h3>Dodaj płytę z katalogu</h3>
+          <Link href="/sklep/skanuj?auto=1" className="btn btn-small">Skanuj kod kreskowy</Link>
+        </div>
         <form className="inline-search">
           <input type="hidden" name="tab" value="asortyment" />
           <input name="q" type="search" defaultValue={q} placeholder="Wykonawca lub tytuł, np. Komeda Astigmatic" aria-label="Szukaj w katalogu" />

@@ -1,8 +1,10 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { Avatar } from '@/components/Avatar';
+import { TabBar } from '@/components/TabBar';
+import { ServiceWorker } from '@/components/ServiceWorker';
 import { cartCount, pendingShops, shopOf } from '@/lib/shops';
 import { logout } from './actions';
 import { Plus_Jakarta_Sans } from 'next/font/google';
@@ -13,11 +15,18 @@ const sans = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400'
 
 export const dynamic = 'force-dynamic';
 
-export const viewport = { themeColor: '#0a0a0d' };
+export const viewport: Viewport = { themeColor: '#0a0a0d', viewportFit: 'cover' };
 
 export const metadata: Metadata = {
   title: { default: 'Vinyle – baza płyt winylowych', template: '%s · Vinyle' },
   description: 'Katalog płyt winylowych, wydań i okładek. Oznaczaj, co masz i co chcesz kupić.',
+  applicationName: 'Vinyle',
+  // Po dodaniu do ekranu początkowego na iPhonie strona otwiera się na pełnym ekranie
+  appleWebApp: { capable: true, title: 'Vinyle', statusBarStyle: 'black-translucent' },
+  icons: {
+    icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }, { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' }],
+    apple: '/icons/apple-touch-icon.png',
+  },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -41,14 +50,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <input name="q" type="search" placeholder="Szukaj płyty lub wykonawcy…" aria-label="Szukaj" />
             </form>
             <nav className="nav">
-              <Link href="/plyty">Katalog</Link>
+              <Link href="/plyty" className="nav-tab">Katalog</Link>
               <Link href="/gatunki">Gatunki</Link>
               <Link href="/sklepy">Sklepy</Link>
               {user ? (
                 <>
-                  <Link href="/polka">Moja półka</Link>
+                  <Link href="/polka" className="nav-tab">Moja półka</Link>
                   {shop && (
-                    <Link href="/sklep/panel">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
+                    <Link href="/sklep/panel" className="nav-tab">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
                   )}
                   {admin && <Link href="/admin/import">Import</Link>}
                   {admin && pending > 0 && (
@@ -57,8 +66,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {cart > 0 && (
                     <Link href="/koszyk" className="cart-link" title="Koszyk">Koszyk<span className="badge">{cart}</span></Link>
                   )}
-                  <Link href="/dodaj" className="btn btn-small">+ Dodaj płytę</Link>
-                  <Link href="/profil" className="who" title="Mój profil">
+                  <Link href="/dodaj" className="btn btn-small nav-tab">+ Dodaj płytę</Link>
+                  <Link href="/profil" className={shop ? 'who' : 'who nav-tab'} title="Mój profil">
                     <Avatar username={user.username} avatar={user.avatar} size={30} />
                   </Link>
                   <form action={logout}>
@@ -67,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </>
               ) : (
                 <>
-                  <Link href="/logowanie">Zaloguj</Link>
+                  <Link href="/logowanie" className="nav-tab">Zaloguj</Link>
                   <Link href="/rejestracja" className="btn btn-small">Załóż konto</Link>
                 </>
               )}
@@ -80,6 +89,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <a href="https://www.discogs.com" target="_blank" rel="noreferrer">Discogs</a>. Vinyle używa Discogs API, ale nie jest
           powiązane z Discogs ani przez nie wspierane.
         </footer>
+        <TabBar zalogowany={!!user} sklep={!!shop} />
+        <ServiceWorker />
       </body>
     </html>
   );

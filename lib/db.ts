@@ -223,6 +223,9 @@ function migrate(db: Database.Database) {
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
+  // Kod kreskowy wydania (EAN-13, same cyfry), uzupełniany przy skanowaniu w aplikacji sklepu
+  if (!has('releases', 'barcode')) db.exec('ALTER TABLE releases ADD COLUMN barcode TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_releases_barcode ON releases(barcode)');
 }
 
 /** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */
