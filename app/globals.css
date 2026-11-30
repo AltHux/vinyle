@@ -262,7 +262,7 @@ main.wrap { min-height: 70vh; padding-top: 32px; padding-bottom: 64px; }
 .album-artist { font-size: 1.05rem; color: rgb(245 245 247 / .8); font-weight: 600; }
 .album-artist a { color: var(--ink); font-weight: 800; }
 .album-artist a:hover { text-decoration: underline; }
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 20px; font-size: .95rem; }
+.facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 20px; font-size: .95rem; }
 .facts div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .facts dt { color: var(--muted); font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
 .facts dd { margin: 2px 0 0; font-weight: 800; font-size: 1.35rem; letter-spacing: -.02em; }
@@ -376,3 +376,36 @@ input[type=file]::file-selector-button { background: var(--surface-2); color: va
 /* Dostępność: wyraźny fokus z klawiatury */
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* Komentarze pod płytą */
+.facts dd a { color: inherit; }
+.facts dd a:hover { color: var(--accent); }
+h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 .45em; margin-left: 6px; vertical-align: .2em; border-radius: 999px; background: var(--accent-soft); color: #d7b8ff; font-size: .55em; letter-spacing: 0; }
+.comment-form { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 18px; transition: border-color .15s; }
+.comment-form:focus-within { border-color: rgb(162 89 255 / .5); }
+.comment-form .avatar { flex: none; }
+.comment-form-body { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.comment-form textarea { min-height: 76px; resize: vertical; background: var(--bg-2); }
+.comment-form .error { margin: 0; }
+.comment-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.comment-login { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 18px; }
+.comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.comment { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius); transition: background .15s; scroll-margin-top: 90px; }
+.comment:hover { background: var(--surface); }
+.comment:target { background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgb(162 89 255 / .35); }
+.comment .avatar { flex: none; }
+.comment-main { flex: 1; min-width: 0; }
+.comment-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9rem; }
+.comment-author { font-weight: 800; color: var(--ink); }
+.comment-author:hover { text-decoration: underline; }
+.comment-time { color: var(--muted); font-size: .82rem; }
+.comment-time:hover { color: var(--ink); }
+.comment-delete { margin-left: auto; opacity: 0; transition: opacity .15s; }
+.comment:hover .comment-delete, .comment-delete:focus-within { opacity: 1; }
+@media (hover: none) { .comment-delete { opacity: 1; } }
+.comment-delete .linkish { color: var(--muted); font-size: .82rem; font-weight: 600; }
+.comment-delete .linkish:hover { color: #ff8fa3; }
+.comment p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: rgb(245 245 247 / .9); }
+@media (max-width: 760px) { .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (hover: none) { .comment-form-foot .muted { visibility: hidden; } }

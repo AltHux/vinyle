@@ -131,6 +131,16 @@ function migrate(db: Database.Database) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       finished_at TEXT
     );
+    -- Komentarze pod płytą w katalogu (dyskusja; wielu na użytkownika, w odróżnieniu od jednej opinii z półki)
+    CREATE TABLE IF NOT EXISTS comments (
+      id INTEGER PRIMARY KEY,
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_comments_album ON comments(album_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id, created_at);
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
@@ -174,6 +184,9 @@ export function uniqueSlug(table: 'albums' | 'artists', base: string) {
   for (let i = 2; exists.get(slug); i++) slug = `${slugify(base)}-${i}`;
   return slug;
 }
+
+/** Najdłuższy dozwolony komentarz pod płytą (znaki). */
+export const COMMENT_MAX = 2000;
 
 export type Status = 'mam' | 'chce' | 'sluchalem';
 export const STATUS_LABEL: Record<Status, string> = {

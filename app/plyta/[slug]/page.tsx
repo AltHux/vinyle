@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { db, STATUS_LABEL, type Status } from '@/lib/db';
-import { currentUser } from '@/lib/auth';
+import { COMMENT_MAX, db, STATUS_LABEL, type Status } from '@/lib/db';
+import { currentUser, isAdmin } from '@/lib/auth';
+import { fullDate, timeAgo } from '@/lib/time';
+import { CommentForm } from '@/components/CommentForm';
 import { Cover, coverHues } from '@/components/Cover';
 import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
-import { addRelease, saveShelf, setCover, toggleRelease } from '@/app/actions';
+import { addRelease, deleteComment, saveShelf, setCover, toggleRelease } from '@/app/actions';
 
 type Album = {
   id: number; title: string; slug: string; year: number | null; description: string | null; cover_url: string | null;
@@ -57,6 +59,18 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
        WHERE s.album_id = ? AND s.review IS NOT NULL ORDER BY s.updated_at DESC`,
     )
     .all(album.id) as { username: string; avatar: string | null; rating: number | null; review: string; status: Status | null; updated_at: string }[];
+
+  const comments = db
+    .prepare(
+      `SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.avatar,
+              (SELECT status FROM shelf s WHERE s.user_id = c.user_id AND s.album_id = c.album_id) status
+       FROM comments c JOIN users u ON u.id = c.user_id
+       WHERE c.album_id = ? ORDER BY c.created_at DESC, c.id DESC`,
+    )
+    .all(album.id) as {
+      id: number; user_id: number; body: string; created_at: string; username: string; avatar: string | null; status: Status | null;
+    }[];
+  const admin = isAdmin(user);
 
   const mine = user
     ? (db.prepare('SELECT status, rating, review FROM shelf WHERE user_id = ? AND album_id = ?').get(user.id, album.id) as
@@ -164,6 +178,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
             <div><dt>Chcą kupić</dt><dd>{stats.chce ?? 0}</dd></div>
             <div><dt>Słuchali</dt><dd>{stats.sluchalem ?? 0}</dd></div>
             <div><dt>Wydania</dt><dd>{releases.length}</dd></div>
+            <div><dt>Komentarze</dt><dd><a href="#komentarze">{comments.length}</a></dd></div>
           </dl>
           {album.description && <p className="description">{album.description}</p>}
 
@@ -269,6 +284,49 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
               <p>{r.review}</p>
             </div>
           ))}
+
+          <h2 id="komentarze">
+            Komentarze {comments.length > 0 && <span className="count">{comments.length}</span>}
+          </h2>
+          {user ? (
+            <CommentForm albumId={album.id} username={user.username} avatar={user.avatar} max={COMMENT_MAX} />
+          ) : (
+            <p className="comment-login">
+              <Link href={`${loginHref}%23komentarze`} className="btn btn-small">Zaloguj się</Link>
+              <span className="muted">i dołącz do rozmowy o tej płycie.</span>
+            </p>
+          )}
+          {comments.length === 0 ? (
+            <p className="muted">Nikt jeszcze nie skomentował tej płyty. Bądź pierwszy!</p>
+          ) : (
+            <ul className="comments">
+              {comments.map((c) => (
+                <li key={c.id} id={`k${c.id}`} className="comment">
+                  <Link href={`/u/${c.username}`} aria-label={c.username}>
+                    <Avatar username={c.username} avatar={c.avatar} size={36} />
+                  </Link>
+                  <div className="comment-main">
+                    <div className="comment-head">
+                      <Link href={`/u/${c.username}`} className="comment-author">{c.username}</Link>
+                      {c.status && <span className={`tag tag-${c.status}`}>{STATUS_LABEL[c.status]}</span>}
+                      <a href={`#k${c.id}`} className="comment-time" title={fullDate(c.created_at)}>
+                        <time dateTime={c.created_at.replace(' ', 'T') + 'Z'}>{timeAgo(c.created_at)}</time>
+                      </a>
+                      {user && (user.id === c.user_id || admin) && (
+                        <form action={deleteComment} className="comment-delete">
+                          <input type="hidden" name="comment_id" value={c.id} />
+                          <button className="linkish" title={user.id === c.user_id ? 'Usuń mój komentarz' : 'Usuń jako administrator'}>
+                            Usuń
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                    <p>{c.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </>
