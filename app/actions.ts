@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { db, uniqueSlug, type Status } from '@/lib/db';
+import { COMMENT_MAX, db, uniqueSlug, type Status } from '@/lib/db';
 import { currentUser, endOtherSessions, endSession, isAdmin, requireUser, startSession } from '@/lib/auth';
 import {
   ageFrom,
@@ -195,6 +195,41 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
 export async function logout() {
   await endSession();
   redirect('/');
+}
+
+// ---------- Komentarze ----------
+
+export async function addComment(_: FormState, fd: FormData): Promise<FormState> {
+  const albumId = optInt(fd, 'album_id');
+  const slug = albumId && albumSlug(albumId);
+  if (!albumId || !slug) return { error: 'Nie znaleziono płyty.' };
+  const user = await requireUser(`/plyta/${slug}#komentarze`);
+  const body = str(fd, 'body').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+  if (!body) return { error: 'Komentarz jest pusty.' };
+  if (body.length > COMMENT_MAX) return { error: `Komentarz może mieć najwyżej ${COMMENT_MAX} znaków.` };
+  // Prosta ochrona przed zalewem: najwyżej 5 komentarzy na minutę i bez powtórzeń
+  const recent = db
+    .prepare("SELECT body FROM comments WHERE user_id = ? AND created_at > datetime('now', '-60 seconds')")
+    .all(user.id) as { body: string }[];
+  if (recent.some((r) => r.body === body)) return { error: 'Ten komentarz już został dodany.' };
+  if (recent.length >= 5) return { error: 'Za dużo komentarzy naraz. Spróbuj za minutę.' };
+  db.prepare('INSERT INTO comments (album_id, user_id, body) VALUES (?, ?, ?)').run(albumId, user.id, body);
+  revalidatePath(`/plyta/${slug}`);
+  return { ok: 'Dodano komentarz.' };
+}
+
+/** Usuwa komentarz: autor swój, administrator dowolny. */
+export async function deleteComment(fd: FormData) {
+  const id = optInt(fd, 'comment_id');
+  if (!id) return;
+  const row = db
+    .prepare('SELECT c.user_id, a.slug FROM comments c JOIN albums a ON a.id = c.album_id WHERE c.id = ?')
+    .get(id) as { user_id: number; slug: string } | undefined;
+  if (!row) return;
+  const user = await requireUser(`/plyta/${row.slug}#komentarze`);
+  if (row.user_id !== user.id && !isAdmin(user)) return;
+  db.prepare('DELETE FROM comments WHERE id = ?').run(id);
+  revalidatePath(`/plyta/${row.slug}`);
 }
 
 // ---------- Półka ----------
