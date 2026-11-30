@@ -376,3 +376,32 @@ input[type=file]::file-selector-button { background: var(--surface-2); color: va
 /* Dostępność: wyraźny fokus z klawiatury */
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* Telefon i aplikacja (PWA): dolny pasek zakładek */
+.tabbar { display: none; }
+.topbar { padding-top: env(safe-area-inset-top); }
+@media (max-width: 760px) {
+  .nav .nav-tab { display: none; }
+  body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: flex; justify-content: space-around;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgb(10 10 13 / .86); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid var(--line);
+  }
+  .tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px;
+    color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .01em;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg { width: 24px; height: 24px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--ink); }
+  .tab.active svg { color: var(--accent); }
+}
+@media (display-mode: standalone) {
+  /* W zainstalowanej aplikacji bez zaznaczania tekstu w nawigacji i bez „gumowego” przewijania tła */
+  .tabbar, .topbar { -webkit-user-select: none; user-select: none; }
+  html { overscroll-behavior-y: none; }
+}
