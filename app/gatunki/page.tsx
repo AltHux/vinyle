@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { Cover } from '@/components/Cover';
+import { plural } from '@/lib/plural';
 
 export const metadata = { title: 'Gatunki' };
 
@@ -26,7 +27,7 @@ export default function Genres() {
               </div>
               <div>
                 <strong>{g.name}</strong>
-                <span className="muted small">{g.n} płyt</span>
+                <span className="muted small">{g.n} {plural(g.n, 'płyta', 'płyty', 'płyt')}</span>
               </div>
             </Link>
           </li>

@@ -8,6 +8,7 @@ import { Cover, coverHues } from '@/components/Cover';
 import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
 import { addRelease, deleteComment, saveShelf, setCover, toggleRelease } from '@/app/actions';
+import { plural } from '@/lib/plural';
 
 type Album = {
   id: number; title: string; slug: string; year: number | null; description: string | null; cover_url: string | null;
@@ -118,7 +119,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
           </div>
           <div className="big-rating">
             {stats.avg != null ? (
-              <><b>{stats.avg.toFixed(1)}</b><span className="muted">/ 10 · {stats.ratings} {stats.ratings === 1 ? 'ocena' : 'ocen'}</span></>
+              <><b>{stats.avg.toFixed(1)}</b><span className="muted">/ 10 · {stats.ratings} {plural(stats.ratings, 'ocena', 'oceny', 'ocen')}</span></>
             ) : (
               <span className="muted">Brak ocen</span>
             )}

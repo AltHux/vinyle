@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ALBUM_CARD_SQL, db, type AlbumCard } from '@/lib/db';
 import { AlbumGrid } from '@/components/AlbumGrid';
+import { plural } from '@/lib/plural';
 
 export const metadata = { title: 'Katalog płyt' };
 
@@ -90,7 +91,7 @@ export default async function Catalog({ searchParams }: { searchParams: SP }) {
       <section>
         <h1>{genreName ?? (q ? `Wyniki dla „${q}”` : 'Katalog płyt')}</h1>
         <div className="toolbar">
-          <span className="muted">{albums.length} {albums.length === 1 ? 'płyta' : 'płyt'}</span>
+          <span className="muted">{albums.length} {plural(albums.length, 'płyta', 'płyty', 'płyt')}</span>
           <form>
             {q && <input type="hidden" name="q" value={q} />}
             {g && <input type="hidden" name="g" value={g} />}
