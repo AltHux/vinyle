@@ -109,7 +109,7 @@ export default async function Page() {
               </p>
               <label className="check" style={{ marginBottom: 10 }}>
                 <input type="checkbox" name="terms" required />
-                <span>Zamawiam u sklepu {shop.name}, który jest sprzedawcą. Przekażemy mu moje dane do realizacji zamówienia (<Link href="/zasady#sklepy" target="_blank">zasady</Link>).</span>
+                <span>Zamawiam u sklepu {shop.name}, który jest sprzedawcą. Przekażemy mu moje dane do realizacji zamówienia (<Link href="/regulamin#sklepy" target="_blank">zasady</Link>).</span>
               </label>
             </ActionForm>
           </section>

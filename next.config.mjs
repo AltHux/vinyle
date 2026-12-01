@@ -22,5 +22,9 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // Dawna strona zasad, zastąpiona regulaminem
+  async redirects() {
+    return [{ source: '/zasady', destination: '/regulamin', permanent: true }];
+  },
 };
 export default nextConfig;

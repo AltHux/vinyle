@@ -88,6 +88,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Vinyle · baza płyt winylowych tworzona przez kolekcjonerów. Część danych i okładek pochodzi z{' '}
           <a href="https://www.discogs.com" target="_blank" rel="noreferrer">Discogs</a>. Vinyle używa Discogs API, ale nie jest
           powiązane z Discogs ani przez nie wspierane.
+          <nav className="footer-links" aria-label="Informacje">
+            <Link href="/regulamin">Regulamin</Link>
+            <Link href="/prywatnosc">Polityka prywatności</Link>
+            <a href="mailto:kacper@mojevinyle.pl">Kontakt</a>
+          </nav>
         </footer>
         <TabBar zalogowany={!!user} sklep={!!shop} />
         <ServiceWorker />

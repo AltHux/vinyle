@@ -661,3 +661,25 @@ h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height:
   .valuation-cover { width: 52px; }
   .valuation-price { grid-column: 2; text-align: left; padding: 0; }
 }
+
+/* Regulamin i polityka prywatności */
+.footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
+.legal { max-width: 760px; line-height: 1.6; }
+.legal h2 { font-size: 1.2rem; margin-top: 2rem; scroll-margin-top: 90px; }
+.legal ol, .legal ul { padding-left: 1.3em; }
+.legal li { margin-bottom: .55em; }
+.legal li ul { margin-top: .4em; }
+.legal a { color: var(--accent); }
+.legal-toc { display: grid; gap: 4px; padding: 14px 18px; margin: 18px 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.legal-toc a { color: var(--ink); }
+.table-scroll { overflow-x: auto; margin: 0 -4px; }
+.legal-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: .88rem; line-height: 1.45; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.legal-table th { color: var(--muted); font-weight: 700; }
+@media (max-width: 640px) {
+  .legal-table { min-width: 0; }
+  .legal-table thead { display: none; }
+  .legal-table tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .legal-table td { display: block; padding: 3px 0; border: 0; }
+  .legal-table td::before { content: attr(data-l); display: block; color: var(--muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+}
