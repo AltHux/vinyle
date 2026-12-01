@@ -50,7 +50,7 @@ export async function register(_: RegisterState, fd: FormData): Promise<Register
   if (age < MIN_AGE) return fail(`Konto w Vinyle można założyć od ${MIN_AGE}. roku życia.`);
   if (password.length < 8) return fail('Hasło musi mieć co najmniej 8 znaków.');
   if (password !== String(fd.get('password2') ?? '')) return fail('Hasła się różnią.');
-  if (!fd.get('terms')) return fail('Zaakceptuj regulamin serwisu.');
+  if (!fd.get('terms')) return fail('Zaakceptuj zasady serwisu.');
   // Każda rejestracja wysyła mail, więc limit chroni przed użyciem formularza do spamowania cudzych skrzynek
   const regKey = `register:ip:${await clientIp()}`;
   if (hits(regKey, 60) >= 5) return fail('Za dużo nowych kont z tego adresu. Spróbuj za godzinę.');

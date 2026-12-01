@@ -661,8 +661,3 @@ h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height:
   .valuation-cover { width: 52px; }
   .valuation-price { grid-column: 2; text-align: left; padding: 0; }
 }
-
-/* Regulamin: czytelne listy i nagłówki paragrafów */
-.legal h2 { margin-top: 28px; font-size: 1.15rem; scroll-margin-top: 80px; }
-.legal li { margin-bottom: 8px; line-height: 1.55; }
-.legal a { color: var(--accent); }

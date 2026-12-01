@@ -126,7 +126,7 @@ export async function registerShop(_: FormState, fd: FormData): Promise<FormStat
   const user = await requireUser('/sklep/zaloz');
   if (shopOf(user.id)) redirect('/sklep/panel');
   if (!verifiedEmail(user.id)) return { error: 'Najpierw dodaj i potwierdź adres e-mail w profilu: na niego przyjdą zamówienia.' };
-  if (!fd.get('terms')) return { error: 'Zaakceptuj regulamin dla sklepów.' };
+  if (!fd.get('terms')) return { error: 'Zaakceptuj zasady dla sklepów.' };
   const r = await readShopForm(fd);
   if ('error' in r) return r;
   const s = r.shop;
@@ -312,7 +312,7 @@ export async function placeOrder(_: FormState, fd: FormData): Promise<FormState>
   if (name.length < 3) return { error: 'Podaj imię i nazwisko.' };
   if (!EMAIL_RE.test(email)) return { error: 'Podaj prawidłowy adres e-mail.' };
   if (delivery === 'wysylka' && (!address || !phone)) return { error: 'Do wysyłki podaj adres i telefon.' };
-  if (!fd.get('terms')) return { error: 'Potwierdź, że znasz regulamin zamówień.' };
+  if (!fd.get('terms')) return { error: 'Potwierdź, że znasz zasady zamówień.' };
 
   const result = db.transaction(() => {
     const lines = db
