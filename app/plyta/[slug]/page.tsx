@@ -123,7 +123,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       <header className="album-hero" style={heroStyle}>
         <div>
           <Cover title={album.title} artist={album.artist} url={album.cover_url} size="lg" />
-          {user && (
+          {user && (!album.cover_url || isAdmin(user)) && (
             <details style={{ marginTop: 10 }} className="small">
               <summary>{album.cover_url ? 'Zmień okładkę' : 'Dodaj okładkę'}</summary>
               <form action={setCover} style={{ display: 'flex', gap: 8 }}>

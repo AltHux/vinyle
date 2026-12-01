@@ -174,7 +174,10 @@ export function googleEmbedUrl(s: Place) {
   return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&hl=pl&output=embed`;
 }
 
-const GOOGLE_HOST = /^(www\.)?(google\.[a-z.]+|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl)$/;
+/** Tylko domeny Google, z których sklepy w Polsce kopiują linki (google.com, google.pl), a nie np. google.oszust.pl. */
+const GOOGLE_DOMAIN = String.raw`google\.(?:com|pl)`;
+const GOOGLE_HOST = new RegExp(String.raw`^(?:(?:www|maps)\.)?${GOOGLE_DOMAIN}$|^(?:maps\.app\.)?goo\.gl$`);
+const GOOGLE_ANY = new RegExp(String.raw`(?:^|\.)${GOOGLE_DOMAIN}$`);
 
 /** Współrzędne zapisane w adresie linku z Google Maps (pinezka ma pierwszeństwo przed środkiem widoku). */
 export function coordsFromGoogleUrl(url: string): { lat: number; lng: number } | null {
@@ -206,7 +209,7 @@ export async function readGoogleMapsLink(raw: string): Promise<{ error: string }
       const next = res.headers.get('location');
       if (!next) break;
       const nu = new URL(next, current);
-      if (!GOOGLE_HOST.test(nu.hostname) && !/(^|\.)google\.[a-z.]+$/.test(nu.hostname)) break;
+      if (nu.protocol !== 'https:' || (!GOOGLE_HOST.test(nu.hostname) && !GOOGLE_ANY.test(nu.hostname))) break;
       current = nu.toString();
     } catch {
       break;
