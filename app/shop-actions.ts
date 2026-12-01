@@ -13,6 +13,8 @@ import {
   DELIVERY_LABEL,
   fullAddress,
   geocode,
+  googleMapsUrl,
+  readGoogleMapsLink,
   ORDER_STATUS_INFO,
   ORDER_STATUS_LABEL,
   parsePrice,
@@ -65,9 +67,22 @@ async function readShopForm(fd: FormData): Promise<{ error: string } | { shop: S
   }
   let lat = optNum(fd, 'lat');
   let lng = optNum(fd, 'lng');
+  // Link z Google Maps: wyznacza położenie, a kupujący dostają go jako „Otwórz w Google Maps”
+  let googleUrl: string | null = null;
+  let fromGoogle = false;
+  if (str(fd, 'google_maps_url')) {
+    const g = await readGoogleMapsLink(str(fd, 'google_maps_url'));
+    if ('error' in g) return g;
+    googleUrl = g.url;
+    // Nowy link ustawia pinezkę; przy niezmienionym linku wygrywa pinezka przesunięta ręcznie
+    if (g.coords && (str(fd, 'google_maps_before') !== googleUrl || !fd.get('pin_moved'))) {
+      ({ lat, lng } = g.coords);
+      fromGoogle = true;
+    }
+  }
   const addressChanged = str(fd, 'address_before') !== `${street}|${postal}|${city}`;
-  // Pinezka przesunięta ręcznie wygrywa; inaczej szukamy adresu w OpenStreetMap
-  if (lat == null || lng == null || (addressChanged && !fd.get('pin_moved'))) {
+  // Link z Google Maps albo ręcznie przesunięta pinezka wygrywa; inaczej szukamy adresu w OpenStreetMap
+  if (!fromGoogle && (lat == null || lng == null || (addressChanged && !fd.get('pin_moved')))) {
     const hit = await geocode(street, postal, city);
     if (hit) ({ lat, lng } = hit);
   }
@@ -83,6 +98,7 @@ async function readShopForm(fd: FormData): Promise<{ error: string } | { shop: S
       hours: optStr(fd, 'hours', 400),
       bank_account: optStr(fd, 'bank_account', 60),
       pickup, shipping, shipping_price: shippingPrice,
+      google_maps_url: googleUrl,
     },
   };
 }
@@ -116,10 +132,10 @@ export async function registerShop(_: FormState, fd: FormData): Promise<FormStat
   const s = r.shop;
   db.prepare(
     `INSERT INTO shops (owner_id, name, slug, description, street, postal_code, city, lat, lng, phone, email, website, hours, nip,
-                        bank_account, pickup, shipping, shipping_price)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        bank_account, pickup, shipping, shipping_price, google_maps_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(user.id, s.name, uniqueSlug('shops', s.name), s.description, s.street, s.postal_code, s.city, s.lat, s.lng, s.phone,
-    s.email, s.website, s.hours, s.nip, s.bank_account, s.pickup, s.shipping, s.shipping_price);
+    s.email, s.website, s.hours, s.nip, s.bank_account, s.pickup, s.shipping, s.shipping_price, s.google_maps_url);
   await notifyAdminsAboutShop(s.name, s.city, user);
   revalidatePath('/', 'layout');
   redirect('/sklep/panel?tab=asortyment&nowy=1');
@@ -136,11 +152,11 @@ export async function updateShop(_: FormState, fd: FormData): Promise<FormState>
   const resubmit = shop.status === 'rejected';
   db.prepare(
     `UPDATE shops SET name = ?, description = ?, street = ?, postal_code = ?, city = ?, lat = ?, lng = ?, phone = ?, email = ?,
-       website = ?, hours = ?, nip = ?, bank_account = ?, pickup = ?, shipping = ?, shipping_price = ?,
+       website = ?, hours = ?, nip = ?, bank_account = ?, pickup = ?, shipping = ?, shipping_price = ?, google_maps_url = ?,
        status = CASE WHEN status = 'rejected' THEN 'pending' ELSE status END
      WHERE id = ?`,
   ).run(s.name, s.description, s.street, s.postal_code, s.city, s.lat, s.lng, s.phone, s.email, s.website, s.hours, s.nip,
-    s.bank_account, s.pickup, s.shipping, s.shipping_price, shop.id);
+    s.bank_account, s.pickup, s.shipping, s.shipping_price, s.google_maps_url, shop.id);
   if (resubmit) await notifyAdminsAboutShop(s.name, s.city, user, true);
   revalidatePath('/', 'layout');
   return {
@@ -353,7 +369,7 @@ export async function placeOrder(_: FormState, fd: FormData): Promise<FormState>
   });
   await trySendMail({
     to: email,
-    subject: `Zamówienie nr ${result.orderId} w sklepie ${shop.name}`,
+    subject: `Zamówienie nr ${result.orderId}: ${shop.name}`,
     ...textMail(
       `Dzięki! Twoje zamówienie trafiło do sklepu ${shop.name} (${fullAddress(shop)}).\n\n${summary}\n\nSklep potwierdzi je mailem. Płacisz bezpośrednio sklepowi: ${delivery === 'odbior' ? 'przy odbiorze' : 'przelewem według wskazówek sklepu'}.`,
       { label: 'Moje zamówienia', url: `${base}/zamowienia` },
@@ -396,7 +412,8 @@ export async function setOrderStatus(fd: FormData) {
   if (note) body += `\n\nWiadomość od sklepu:\n${note}`;
   if (status === 'przyjete' && shop.bank_account && order.delivery === 'wysylka')
     body += `\n\nNumer konta sklepu do przelewu: ${shop.bank_account}\nW tytule wpisz: Vinyle ${order.id}`;
-  if (status === 'gotowe') body += `\n\nAdres: ${fullAddress(shop)}${shop.hours ? `\nGodziny otwarcia: ${shop.hours}` : ''}`;
+  if (status === 'gotowe')
+    body += `\n\nAdres: ${fullAddress(shop)}${shop.hours ? `\nGodziny otwarcia: ${shop.hours}` : ''}\nGoogle Maps: ${googleMapsUrl(shop)}`;
   await trySendMail({
     to: order.buyer_email,
     subject: `Zamówienie nr ${order.id}: ${ORDER_STATUS_LABEL[status]}`,
@@ -441,9 +458,9 @@ export async function reviewShop(fd: FormData) {
   if (decision !== 'approved') db.prepare('DELETE FROM cart WHERE item_id IN (SELECT id FROM shop_items WHERE shop_id = ?)').run(shop.id);
   const base = await appUrl();
   const texts: Record<string, [string, string]> = {
-    approved: [`Sklep ${shop.name} jest już widoczny w Vinyle`, `Zweryfikowaliśmy sklep ${shop.name}. Jest już na mapie sklepów, a jego płyty widać na stronach albumów. Od teraz klienci mogą składać zamówienia.`],
-    rejected: [`Sklep ${shop.name}: potrzebne poprawki`, `Nie możemy jeszcze opublikować sklepu ${shop.name}.`],
-    suspended: [`Sklep ${shop.name} został zawieszony`, `Sklep ${shop.name} jest tymczasowo niewidoczny w Vinyle.`],
+    approved: [`„${shop.name}” jest już widoczny w Vinyle`, `Zweryfikowaliśmy sklep „${shop.name}”. Jest już na mapie sklepów, a jego płyty widać na stronach albumów. Od teraz klienci mogą składać zamówienia.`],
+    rejected: [`„${shop.name}”: potrzebne poprawki`, `Nie możemy jeszcze opublikować sklepu „${shop.name}”.`],
+    suspended: [`„${shop.name}” został zawieszony`, `Sklep „${shop.name}” jest tymczasowo niewidoczny w Vinyle.`],
   };
   const [subject, intro] = texts[decision];
   await trySendMail({

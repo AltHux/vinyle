@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Cover } from '@/components/Cover';
-import { ShopMap } from '@/components/ShopMap';
 import { releaseLabel } from '@/components/ItemFields';
 import { CartButton } from '@/components/CartButton';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { plural } from '@/lib/plural';
-import { CONDITION_SHORT, CONDITIONS, fullAddress, zl, type Condition, type Shop } from '@/lib/shops';
+import { CONDITION_SHORT, CONDITIONS, fullAddress, googleDirectionsUrl, googleEmbedUrl, googleMapsUrl, zl, type Condition, type Shop } from '@/lib/shops';
 
 function getShop(slug: string) {
   return db.prepare('SELECT * FROM shops WHERE slug = ?').get(slug) as Shop | undefined;
@@ -72,7 +71,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <h1>{shop.name}</h1>
           {shop.description && <p className="bio">{shop.description}</p>}
           <dl className="shop-facts">
-            <div><dt>Adres</dt><dd>{fullAddress(shop)}{shop.lat != null && <> · <a href={`https://www.openstreetmap.org/?mlat=${shop.lat}&mlon=${shop.lng}#map=17/${shop.lat}/${shop.lng}`} target="_blank" rel="noreferrer">trasa</a></>}</dd></div>
+            <div><dt>Adres</dt><dd>{fullAddress(shop)}</dd></div>
             {shop.hours && <div><dt>Godziny</dt><dd style={{ whiteSpace: 'pre-line' }}>{shop.hours}</dd></div>}
             {(shop.phone || shop.email || shop.website) && (
               <div><dt>Kontakt</dt><dd>
@@ -84,11 +83,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             )}
             <div><dt>Odbiór</dt><dd>{[shop.pickup ? 'w sklepie' : null, shop.shipping ? `wysyłka ${shop.shipping_price ? zl(shop.shipping_price) : 'gratis'}` : null].filter(Boolean).join(' · ')}</dd></div>
           </dl>
-          {own && <Link href="/sklep/panel" className="btn btn-ghost btn-small" style={{ marginTop: 14 }}>Panel sklepu</Link>}
+          <div className="shop-actions">
+            <a href={googleDirectionsUrl(shop)} target="_blank" rel="noreferrer" className="btn btn-small">Wyznacz trasę</a>
+            <a href={googleMapsUrl(shop)} target="_blank" rel="noreferrer" className="btn btn-small btn-ghost">Otwórz w Google Maps</a>
+            {own && <Link href="/sklep/panel" className="btn btn-ghost btn-small">Panel sklepu</Link>}
+          </div>
         </div>
-        {shop.lat != null && shop.lng != null && (
-          <ShopMap shops={[{ slug: shop.slug, name: shop.name, lat: shop.lat, lng: shop.lng, address: fullAddress(shop) }]} height={300} link={false} />
-        )}
+        <iframe
+          className="map gmap"
+          src={googleEmbedUrl(shop)}
+          title={`${shop.name} na mapie Google`}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
       </header>
 
       <div className="section-head">

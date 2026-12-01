@@ -636,3 +636,6 @@ h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height:
 @media (max-width: 480px) { .scan-album { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } }
 .stock-add-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .stock-add-head h3 { margin: 0; }
+
+.gmap { height: 320px; display: block; }
+.shop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }

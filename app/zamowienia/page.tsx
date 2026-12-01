@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cancelOrder } from '@/app/shop-actions';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { DELIVERY_LABEL, fullAddress, ORDER_STATUS_INFO, ORDER_STATUS_LABEL, zl, type OrderStatus } from '@/lib/shops';
+import { DELIVERY_LABEL, fullAddress, googleDirectionsUrl, ORDER_STATUS_INFO, ORDER_STATUS_LABEL, zl, type OrderStatus } from '@/lib/shops';
 import { fullDate, timeAgo } from '@/lib/time';
 
 export const metadata = { title: 'Moje zamówienia' };
@@ -11,6 +11,7 @@ type Order = {
   id: number; status: OrderStatus; delivery: 'odbior' | 'wysylka'; items_total: number; shipping_price: number; shop_note: string | null;
   created_at: string; name: string; slug: string; street: string; postal_code: string; city: string; phone: string | null;
   email: string | null; hours: string | null; bank_account: string | null;
+  lat: number | null; lng: number | null; google_maps_url: string | null;
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ nowe?: string }> }) {
@@ -19,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const orders = db
     .prepare(
       `SELECT o.id, o.status, o.delivery, o.items_total, o.shipping_price, o.shop_note, o.created_at,
-              s.name, s.slug, s.street, s.postal_code, s.city, s.phone, s.email, s.hours, s.bank_account
+              s.name, s.slug, s.street, s.postal_code, s.city, s.phone, s.email, s.hours, s.bank_account, s.lat, s.lng, s.google_maps_url
        FROM orders o JOIN shops s ON s.id = o.shop_id WHERE o.buyer_id = ? ORDER BY o.created_at DESC, o.id DESC`,
     )
     .all(user.id) as Order[];
@@ -58,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
             </ul>
             <dl className="order-buyer">
               {o.shop_note && <div><dt>Od sklepu</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{o.shop_note}</dd></div>}
-              {o.delivery === 'odbior' && <div><dt>Odbiór</dt><dd>{fullAddress(o)}{o.hours && <span className="muted"> · {o.hours.replace(/\n/g, ', ')}</span>}</dd></div>}
+              {o.delivery === 'odbior' && <div><dt>Odbiór</dt><dd>{fullAddress(o)} · <a href={googleDirectionsUrl(o)} target="_blank" rel="noreferrer">trasa w Google Maps</a>{o.hours && <span className="muted"> · {o.hours.replace(/\n/g, ', ')}</span>}</dd></div>}
               {o.delivery === 'wysylka' && o.bank_account && ['przyjete', 'wyslane'].includes(o.status) && (
                 <div><dt>Przelew</dt><dd>{o.bank_account}, tytuł: Vinyle {o.id}</dd></div>
               )}
