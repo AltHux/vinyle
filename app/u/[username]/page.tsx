@@ -133,7 +133,7 @@ export default async function UserShelf({
         </div>
       </div>
       {isMe && counts.mam > 0 && (() => {
-        // Wycena tylko dla właściciela półki, z cen zapisanych w bazie (bez zapytań do Discogs)
+        // Wycena tylko dla właściciela półki, z ofert sklepów w Vinyle
         const v = valuation(owner.id);
         return (
           <div className="shelf-value">

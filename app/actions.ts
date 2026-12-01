@@ -18,7 +18,6 @@ import { deleteAvatar, saveAvatar } from '@/lib/avatars';
 import type { ImportParams } from '@/lib/discogs';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '@/lib/password';
 import { clearHits, clientIp, hit, hits } from '@/lib/ratelimit';
-import { startValuation } from '@/lib/valuation';
 import { syncWish } from '@/lib/wishlist';
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -531,9 +530,3 @@ export async function importBnEdition(_: FormState, fd: FormData): Promise<FormS
 
 // ---------- Wycena kolekcji ----------
 
-/** Pobiera w tle ceny z Discogs dla płyt z półki („force” odświeża też świeże ceny). */
-export async function refreshValuation(fd: FormData) {
-  const user = await requireUser('/wycena');
-  startValuation(user.id, str(fd, 'force') === '1');
-  revalidatePath('/wycena');
-}
