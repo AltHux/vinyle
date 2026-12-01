@@ -102,6 +102,8 @@ function migrate(db: Database.Database) {
     ['birth_date', 'TEXT'],
     ['avatar', 'TEXT'],
     ['bio', 'TEXT'],
+    // Profil publiczny (półka, opinie, obserwowanie) albo prywatny; domyślnie publiczny, zmiana w /profil
+    ['profile_public', 'INTEGER NOT NULL DEFAULT 1'],
   ] as const) {
     if (!has('users', col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   }
@@ -144,6 +146,16 @@ function migrate(db: Database.Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_comments_album ON comments(album_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id, created_at);
+    -- Obserwowanie innych kolekcjonerów (feed nowości z ich półek i komentarzy)
+    CREATE TABLE IF NOT EXISTS follows (
+      follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (follower_id, followee_id),
+      CHECK (follower_id != followee_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+    CREATE INDEX IF NOT EXISTS idx_shelf_user_updated ON shelf(user_id, updated_at);
     -- Sklepy płytowe: konto sklepu przypięte do konta użytkownika (jeden sklep na osobę), widoczne po weryfikacji przez admina
     CREATE TABLE IF NOT EXISTS shops (
       id INTEGER PRIMARY KEY,
@@ -252,6 +264,18 @@ function migrate(db: Database.Database) {
       finished_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_discogs_user_imports_user ON discogs_user_imports(user_id, id);
+
+    -- Migawki wartości kolekcji (jedna na użytkownika i dzień, nadpisywana przy każdym przeliczeniu wyceny tego dnia)
+    CREATE TABLE IF NOT EXISTS value_snapshots (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      low INTEGER NOT NULL,
+      high INTEGER NOT NULL,
+      priced INTEGER NOT NULL,
+      items INTEGER NOT NULL,
+      PRIMARY KEY (user_id, day)
+    );
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
     UPDATE discogs_user_imports SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';

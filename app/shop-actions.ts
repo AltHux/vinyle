@@ -25,6 +25,7 @@ import {
   type OrderStatus,
   type Shop,
 } from '@/lib/shops';
+import { checkWishAlerts } from '@/lib/wishlist';
 import type { FormState } from './actions';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
@@ -215,14 +216,15 @@ export async function addItem(_: FormState, fd: FormData): Promise<FormState> {
   ).run(shop.id, album.id, releaseId, it.price, it.quantity, it.condition, it.note);
   revalidateShop(shop);
   revalidatePath(`/plyta/${album.slug}`);
+  await checkWishAlerts([album.id]);
   return { ok: `Dodano do asortymentu za ${zl(it.price)}.` };
 }
 
 function ownItem(shop: Shop, id: number | null) {
   if (!id) return undefined;
   return db
-    .prepare('SELECT i.id, a.slug FROM shop_items i JOIN albums a ON a.id = i.album_id WHERE i.id = ? AND i.shop_id = ?')
-    .get(id, shop.id) as { id: number; slug: string } | undefined;
+    .prepare('SELECT i.id, i.album_id, a.slug FROM shop_items i JOIN albums a ON a.id = i.album_id WHERE i.id = ? AND i.shop_id = ?')
+    .get(id, shop.id) as { id: number; album_id: number; slug: string } | undefined;
 }
 
 export async function updateItem(_: FormState, fd: FormData): Promise<FormState> {
@@ -235,6 +237,7 @@ export async function updateItem(_: FormState, fd: FormData): Promise<FormState>
     .run(it.price, it.quantity, it.condition, it.note, item.id);
   revalidateShop(shop);
   revalidatePath(`/plyta/${item.slug}`);
+  await checkWishAlerts([item.album_id]);
   return { ok: 'Zapisano.' };
 }
 
@@ -245,6 +248,7 @@ export async function deleteItem(fd: FormData) {
   db.prepare('DELETE FROM shop_items WHERE id = ?').run(item.id);
   revalidateShop(shop);
   revalidatePath(`/plyta/${item.slug}`);
+  await checkWishAlerts([item.album_id]);
 }
 
 // ---------- Koszyk i zamówienia ----------
@@ -355,6 +359,7 @@ export async function placeOrder(_: FormState, fd: FormData): Promise<FormState>
     revalidatePath('/koszyk');
     return { error: result.error };
   }
+  await checkWishAlerts(result.lines.map((l) => l.album_id));
 
   const base = await appUrl();
   const list = result.lines.map((l) => `• ${l.artist} – ${l.title} (${CONDITION_SHORT[l.condition]}) × ${l.quantity}: ${zl(l.price * l.quantity)}`).join('\n');
@@ -395,6 +400,10 @@ function restock(orderId: number) {
   ).run(orderId, orderId);
 }
 
+function orderAlbums(orderId: number) {
+  return (db.prepare('SELECT album_id FROM order_items WHERE order_id = ? AND album_id IS NOT NULL').all(orderId) as { album_id: number }[]).map((r) => r.album_id);
+}
+
 type OrderRow = { id: number; shop_id: number; buyer_id: number | null; status: OrderStatus; buyer_email: string; delivery: 'odbior' | 'wysylka' };
 
 export async function setOrderStatus(fd: FormData) {
@@ -408,6 +417,7 @@ export async function setOrderStatus(fd: FormData) {
       .run(status, note, order.id);
     if (status === 'anulowane') restock(order.id);
   })();
+  if (status === 'anulowane') await checkWishAlerts(orderAlbums(order.id));
   let body = `Zamówienie nr ${order.id} w sklepie ${shop.name}: ${ORDER_STATUS_LABEL[status].toLowerCase()}.\n\n${ORDER_STATUS_INFO[status]}`;
   if (note) body += `\n\nWiadomość od sklepu:\n${note}`;
   if (status === 'przyjete' && shop.bank_account && order.delivery === 'wysylka')
@@ -431,6 +441,7 @@ export async function cancelOrder(fd: FormData) {
     db.prepare("UPDATE orders SET status = 'anulowane', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(order.id);
     restock(order.id);
   })();
+  await checkWishAlerts(orderAlbums(order.id));
   const shop = db.prepare('SELECT * FROM shops WHERE id = ?').get(order.shop_id) as Shop;
   await trySendMail({
     to: shopContactEmail(shop),
@@ -456,6 +467,8 @@ export async function reviewShop(fd: FormData) {
      WHERE id = ?`,
   ).run(decision, note, decision, shop.id);
   if (decision !== 'approved') db.prepare('DELETE FROM cart WHERE item_id IN (SELECT id FROM shop_items WHERE shop_id = ?)').run(shop.id);
+  // Zatwierdzenie odsłania cały asortyment sklepu, zawieszenie go chowa: listy życzeń trzeba przeliczyć
+  await checkWishAlerts((db.prepare('SELECT DISTINCT album_id FROM shop_items WHERE shop_id = ?').all(shop.id) as { album_id: number }[]).map((r) => r.album_id));
   const base = await appUrl();
   const texts: Record<string, [string, string]> = {
     approved: [`„${shop.name}” jest już widoczny w Vinyle`, `Zweryfikowaliśmy sklep „${shop.name}”. Jest już na mapie sklepów, a jego płyty widać na stronach albumów. Od teraz klienci mogą składać zamówienia.`],

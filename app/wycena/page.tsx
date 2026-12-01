@@ -47,6 +47,7 @@ export default async function ValuationPage() {
             </form>
           )}
           {v.lastFetched && <span className="small muted">Ceny z Discogs: {timeAgo(v.lastFetched)}</span>}
+          <Link href="/statystyki" className="small" style={{ color: 'var(--accent)' }}>Statystyki i wartość w czasie →</Link>
         </div>
       </div>
       {job?.error && <p className="error">{job.error}</p>}

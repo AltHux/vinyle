@@ -19,6 +19,7 @@ import type { ImportParams } from '@/lib/discogs';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '@/lib/password';
 import { clearHits, clientIp, hit, hits } from '@/lib/ratelimit';
 import { startValuation } from '@/lib/valuation';
+import { syncWish } from '@/lib/wishlist';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -166,6 +167,37 @@ export async function updateProfile(_: FormState, fd: FormData): Promise<FormSta
   return { ok: 'Zapisano.' };
 }
 
+/** Profil publiczny albo prywatny. Prywatny ukrywa półkę, opis i obserwowanych; opinie i komentarze pod płytami zostają. */
+export async function setProfileVisibility(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser('/profil');
+  const isPublic = str(fd, 'visibility') === 'public' ? 1 : 0;
+  db.prepare('UPDATE users SET profile_public = ? WHERE id = ?').run(isPublic, user.id);
+  revalidatePath('/', 'layout');
+  return { ok: isPublic ? 'Twój profil jest teraz publiczny.' : 'Twój profil jest teraz prywatny.' };
+}
+
+// ---------- Obserwowanie ----------
+
+export async function toggleFollow(fd: FormData) {
+  const name = str(fd, 'username');
+  const user = await requireUser(`/u/${encodeURIComponent(name)}`);
+  const target = db.prepare('SELECT id, username, profile_public FROM users WHERE username = ?').get(name) as
+    | { id: number; username: string; profile_public: number }
+    | undefined;
+  if (!target || target.id === user.id) return;
+  if (str(fd, 'action') === 'unfollow') {
+    db.prepare('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?').run(user.id, target.id);
+  } else if (target.profile_public) {
+    // Limit chroni przed masowym obserwowaniem przez boty
+    const key = `follow:user:${user.id}`;
+    if (hits(key, 60) >= 100) return;
+    hit(key);
+    db.prepare('INSERT OR IGNORE INTO follows (follower_id, followee_id) VALUES (?, ?)').run(user.id, target.id);
+  }
+  revalidatePath(`/u/${target.username}`);
+  revalidatePath('/obserwowani');
+}
+
 export async function uploadAvatar(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser('/profil');
   const res = await saveAvatar(user.id, fd.get('avatar') as File);
@@ -289,6 +321,7 @@ export async function saveShelf(fd: FormData) {
          status = excluded.status, rating = excluded.rating, review = excluded.review, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, albumId, status, rating && rating >= 1 && rating <= 10 ? rating : null, review);
   }
+  syncWish(user.id, albumId);
   revalidatePath(`/plyta/${slug}`);
 }
 
@@ -307,6 +340,7 @@ export async function setStatus(fd: FormData) {
        ON CONFLICT (user_id, album_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, albumId, status);
   }
+  syncWish(user.id, albumId);
   revalidatePath('/', 'layout');
 }
 
@@ -346,6 +380,7 @@ export async function toggleRelease(fd: FormData) {
        ON CONFLICT (user_id, album_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, rel.album_id, next);
   })();
+  syncWish(user.id, rel.album_id);
   revalidatePath(`/plyta/${rel.slug}`);
 }
 
