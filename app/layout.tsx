@@ -7,6 +7,7 @@ import { TabBar } from '@/components/TabBar';
 import { ServiceWorker } from '@/components/ServiceWorker';
 import { cartCount, pendingShops, shopOf } from '@/lib/shops';
 import { logout } from './actions';
+import { SITE_URL } from '@/lib/seo';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -18,9 +19,12 @@ export const dynamic = 'force-dynamic';
 export const viewport: Viewport = { themeColor: '#0a0a0d', viewportFit: 'cover' };
 
 export const metadata: Metadata = {
+  // Względne adresy w canonical i Open Graph zamieniane na pełne
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Vinyle – baza płyt winylowych', template: '%s · Vinyle' },
   description: 'Katalog płyt winylowych, wydań i okładek. Oznaczaj, co masz i co chcesz kupić.',
   applicationName: 'Vinyle',
+  openGraph: { siteName: 'Vinyle', locale: 'pl_PL', type: 'website' },
   // Po dodaniu do ekranu początkowego na iPhonie strona otwiera się na pełnym ekranie
   appleWebApp: { capable: true, title: 'Vinyle', statusBarStyle: 'black-translucent' },
   icons: {
