@@ -87,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="wrap footer">
           Vinyle · baza płyt winylowych tworzona przez kolekcjonerów. Część danych i okładek pochodzi z{' '}
           <a href="https://www.discogs.com" target="_blank" rel="noreferrer">Discogs</a>. Vinyle używa Discogs API, ale nie jest
-          powiązane z Discogs ani przez nie wspierane.
+          powiązane z Discogs ani przez nie wspierane. · <Link href="/regulamin">Regulamin</Link>
         </footer>
         <TabBar zalogowany={!!user} sklep={!!shop} />
         <ServiceWorker />

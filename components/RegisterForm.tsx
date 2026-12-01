@@ -34,7 +34,7 @@ export function RegisterForm({ minAge, maxBirth }: { minAge: number; maxBirth: s
       <label className="check">
         <input type="checkbox" name="terms" required />
         <span>
-          Mam co najmniej {minAge} lat i akceptuję <Link href="/zasady" target="_blank">zasady serwisu</Link>.
+          Mam co najmniej {minAge} lat i akceptuję <Link href="/regulamin" target="_blank">regulamin serwisu</Link>.
         </span>
       </label>
       {state?.error && <p className="error">{state.error}</p>}

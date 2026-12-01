@@ -36,7 +36,7 @@ export default async function Page() {
         <label className="check">
           <input type="checkbox" name="terms" required />
           <span>
-            Prowadzę ten sklep i akceptuję <Link href="/zasady#sklepy" target="_blank">zasady dla sklepów</Link>: jako sprzedawca
+            Prowadzę ten sklep i akceptuję <Link href="/regulamin#sklepy" target="_blank">regulamin dla sklepów</Link>: jako sprzedawca
             odpowiadam za ceny, opisy, realizację zamówień, zwroty i reklamacje.
           </span>
         </label>

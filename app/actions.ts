@@ -16,7 +16,8 @@ import {
 } from '@/lib/account';
 import { deleteAvatar, saveAvatar } from '@/lib/avatars';
 import type { ImportParams } from '@/lib/discogs';
-import { hashPassword, verifyPassword } from '@/lib/password';
+import { DUMMY_HASH, hashPassword, verifyPassword } from '@/lib/password';
+import { clearHits, clientIp, hit, hits } from '@/lib/ratelimit';
 import { startValuation } from '@/lib/valuation';
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -27,7 +28,8 @@ const optInt = (fd: FormData, k: string) => {
   const n = parseInt(str(fd, k), 10);
   return Number.isFinite(n) ? n : null;
 };
-const safeNext = (n: string) => (n.startsWith('/') && !n.startsWith('//') ? n : '/');
+/** Tylko ścieżki w obrębie serwisu. "/\\evil.com" przeglądarki czytają jak "//evil.com", więc odwrotny ukośnik też odpada. */
+const safeNext = (n: string) => (/^\/(?![\/\\])[^\\\s]*$/.test(n) ? n : '/');
 
 // ---------- Konto ----------
 
@@ -48,7 +50,10 @@ export async function register(_: RegisterState, fd: FormData): Promise<Register
   if (age < MIN_AGE) return fail(`Konto w Vinyle można założyć od ${MIN_AGE}. roku życia.`);
   if (password.length < 8) return fail('Hasło musi mieć co najmniej 8 znaków.');
   if (password !== String(fd.get('password2') ?? '')) return fail('Hasła się różnią.');
-  if (!fd.get('terms')) return fail('Zaakceptuj zasady serwisu.');
+  if (!fd.get('terms')) return fail('Zaakceptuj regulamin serwisu.');
+  // Każda rejestracja wysyła mail, więc limit chroni przed użyciem formularza do spamowania cudzych skrzynek
+  const regKey = `register:ip:${await clientIp()}`;
+  if (hits(regKey, 60) >= 5) return fail('Za dużo nowych kont z tego adresu. Spróbuj za godzinę.');
   // Niepotwierdzone konta sprzed tygodnia zwalniają nazwę i adres (np. po literówce w mailu)
   db.prepare(
     "DELETE FROM users WHERE email IS NOT NULL AND email_verified_at IS NULL AND created_at < datetime('now', '-7 days')",
@@ -62,6 +67,7 @@ export async function register(_: RegisterState, fd: FormData): Promise<Register
       .prepare('INSERT INTO users (username, password_hash, email, birth_date) VALUES (?, ?, ?, ?)')
       .run(username, hashPassword(password), email, birth).lastInsertRowid,
   );
+  hit(regKey);
   try {
     await sendVerification(id, email);
   } catch {
@@ -72,13 +78,24 @@ export async function register(_: RegisterState, fd: FormData): Promise<Register
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const name = str(fd, 'username');
+  // Limit prób: 10 nieudanych na konto i 30 z jednego adresu IP w ciągu 15 minut
+  const userKey = `login:user:${name.toLowerCase().slice(0, 254)}`;
+  const ipKey = `login:ip:${await clientIp()}`;
+  if (hits(userKey, 15) >= 10 || hits(ipKey, 15) >= 30)
+    return { error: 'Za dużo nieudanych prób logowania. Odczekaj 15 minut albo zresetuj hasło.' };
   const row = db
     .prepare('SELECT id, password_hash, email, email_verified_at FROM users WHERE username = ? OR email = ?')
     .get(name, name.toLowerCase()) as
     | { id: number; password_hash: string; email: string | null; email_verified_at: string | null }
     | undefined;
-  if (!row || !verifyPassword(String(fd.get('password') ?? ''), row.password_hash))
+  // Bez konta też liczymy hash, żeby po czasie odpowiedzi nie dało się poznać, czy konto istnieje
+  const passwordOk = verifyPassword(String(fd.get('password') ?? ''), row?.password_hash ?? DUMMY_HASH);
+  if (!row || !passwordOk) {
+    hit(userKey);
+    hit(ipKey);
     return { error: 'Nieprawidłowa nazwa użytkownika, e-mail lub hasło.' };
+  }
+  clearHits(userKey);
   if (row.email && !row.email_verified_at) redirect(`/rejestracja/poczta?email=${encodeURIComponent(row.email)}&niepotwierdzony=1`);
   await startSession(row.id);
   redirect(safeNext(str(fd, 'next')));
@@ -106,6 +123,9 @@ export async function requestPasswordReset(_: FormState, fd: FormData): Promise<
   const email = str(fd, 'email').toLowerCase();
   const ok = { ok: 'Jeśli na ten adres jest konto, wysłaliśmy link do ustawienia nowego hasła. Sprawdź też folder spam.' };
   if (!EMAIL_RE.test(email)) return { error: 'Podaj prawidłowy adres e-mail.' };
+  const ipKey = `reset:ip:${await clientIp()}`;
+  if (hits(ipKey, 60) >= 10) return { error: 'Za dużo próśb o reset hasła. Spróbuj za godzinę.' };
+  hit(ipKey);
   // Także niepotwierdzony adres: link trafia na ten adres, więc kliknięcie go jednocześnie potwierdza
   const row = db.prepare('SELECT id FROM users WHERE email = ?').get(email) as
     | { id: number }
@@ -186,8 +206,13 @@ export async function changeEmail(_: FormState, fd: FormData): Promise<FormState
 
 export async function changePassword(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser('/profil');
+  const key = `password:user:${user.id}`;
+  if (hits(key, 15) >= 10) return { error: 'Za dużo prób. Odczekaj 15 minut.' };
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as { password_hash: string };
-  if (!verifyPassword(String(fd.get('current') ?? ''), row.password_hash)) return { error: 'Obecne hasło jest nieprawidłowe.' };
+  if (!verifyPassword(String(fd.get('current') ?? ''), row.password_hash)) {
+    hit(key);
+    return { error: 'Obecne hasło jest nieprawidłowe.' };
+  }
   const password = String(fd.get('password') ?? '');
   if (password.length < 8) return { error: 'Nowe hasło musi mieć co najmniej 8 znaków.' };
   if (password !== String(fd.get('password2') ?? '')) return { error: 'Hasła się różnią.' };
@@ -390,9 +415,12 @@ export async function setCover(fd: FormData) {
   const albumId = optInt(fd, 'album_id');
   const slug = albumId && albumSlug(albumId);
   if (!albumId || !slug) return;
-  await requireUser(`/plyta/${slug}`);
+  const user = await requireUser(`/plyta/${slug}`);
+  // Istniejącą okładkę zmienia tylko administrator; inni mogą dodać brakującą
+  const current = (db.prepare('SELECT cover_url FROM albums WHERE id = ?').get(albumId) as { cover_url: string | null }).cover_url;
+  if (current && !isAdmin(user)) return;
   const url = optStr(fd, 'cover_url');
-  if (url && !/^https?:\/\//.test(url)) return;
+  if (url && (!/^https?:\/\//.test(url) || url.length > 500)) return;
   db.prepare('UPDATE albums SET cover_url = ? WHERE id = ?').run(url, albumId);
   revalidatePath('/', 'layout');
 }

@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { db } from './db';
 
 const COOKIE = 'vinyle_session';
+/** Sesja wygasa po 30 dniach także po stronie serwera (sama data ważności ciasteczka to za mało). */
+const SESSION_DAYS = 30;
 
 export type User = { id: number; username: string; avatar: string | null };
 
@@ -11,8 +13,8 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const row = db
-    .prepare('SELECT u.id, u.username, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?')
-    .get(token) as User | undefined;
+    .prepare("SELECT u.id, u.username, u.avatar FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.created_at > datetime('now', ?)")
+    .get(token, `-${SESSION_DAYS} days`) as User | undefined;
   return row ?? null;
 }
 
@@ -24,12 +26,13 @@ export async function requireUser(next = '/'): Promise<User> {
 
 export async function startSession(userId: number) {
   const token = crypto.randomBytes(32).toString('hex');
+  db.prepare("DELETE FROM sessions WHERE created_at < datetime('now', ?)").run(`-${SESSION_DAYS} days`);
   db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: 60 * 60 * 24 * SESSION_DAYS,
     secure: process.env.NODE_ENV === 'production',
   });
 }
