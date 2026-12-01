@@ -46,6 +46,12 @@ export default function Page() {
               <td data-l="Jak długo">Do usunięcia przez Ciebie lub usunięcia konta (dane płyt w katalogu zostają bez autora)</td>
             </tr>
             <tr>
+              <td data-l="Dane">Historia wyceny kolekcji (jedna kwota dziennie)</td>
+              <td data-l="Cel">Wykres wartości kolekcji widoczny tylko dla Ciebie</td>
+              <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
+              <td data-l="Jak długo">Do usunięcia konta</td>
+            </tr>
+            <tr>
               <td data-l="Dane">Lista osób, które obserwujesz i które obserwują Ciebie</td>
               <td data-l="Cel">
                 Obserwowanie innych kolekcjonerów i pokazywanie Ci nowości z ich półek. Przy publicznym profilu listy są widoczne dla innych;

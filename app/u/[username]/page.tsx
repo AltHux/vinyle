@@ -140,7 +140,10 @@ export default async function UserShelf({
               Wartość kolekcji: <b>{v.priced ? `ok. ${zl(v.total)}` : 'jeszcze nie wyceniona'}</b>
               {v.priced > 0 && v.priced < v.items.length && <span className="muted small"> (z ceną {v.priced} z {v.items.length})</span>}
             </span>
-            <Link href="/wycena" className="btn btn-small btn-ghost">{v.priced ? 'Szczegóły wyceny' : 'Wyceń kolekcję'}</Link>
+            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link href="/statystyki" className="btn btn-small btn-ghost">Statystyki</Link>
+              <Link href="/wycena" className="btn btn-small btn-ghost">{v.priced ? 'Szczegóły wyceny' : 'Wyceń kolekcję'}</Link>
+            </span>
           </div>
         );
       })()}
