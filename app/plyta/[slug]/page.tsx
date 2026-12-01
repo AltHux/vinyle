@@ -8,11 +8,12 @@ import { Cover, coverHues } from '@/components/Cover';
 import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
 import { addRelease, deleteComment, saveShelf, setCover, toggleRelease } from '@/app/actions';
+import { setWishPrice } from '@/app/wish-actions';
 import { plural } from '@/lib/plural';
 import { addItem } from '@/app/shop-actions';
 import { CartButton } from '@/components/CartButton';
 import { ItemFields, releaseLabel } from '@/components/ItemFields';
-import { CONDITION_SHORT, CONDITIONS, shopOf, zl, type Condition } from '@/lib/shops';
+import { CONDITION_SHORT, CONDITIONS, priceInput, shopOf, zl, type Condition } from '@/lib/shops';
 
 type Album = {
   id: number; title: string; slug: string; year: number | null; description: string | null; cover_url: string | null;
@@ -110,6 +111,11 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       }[])
     : [];
   const releaseById = new Map(releases.map((r) => [r.id, r]));
+  // Alert ceny dla płyty z listy życzeń
+  const wish =
+    user && mine?.status === 'chce'
+      ? (db.prepare('SELECT max_price FROM wish_alerts WHERE user_id = ? AND album_id = ?').get(user.id, album.id) as { max_price: number | null } | undefined)
+      : undefined;
 
   const { hue, hue2 } = coverHues(album.title, album.artist);
   const heroStyle = {
@@ -195,6 +201,23 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
               </p>
             )}
           </div>
+          {mine?.status === 'chce' && (
+            <div className="panel">
+              <h3>Alert ceny</h3>
+              <p className="small muted" style={{ marginTop: 0 }}>
+                {offers.length > 0 ? <>Teraz od {zl(offers[0].price)}. Napiszemy, gdy stanieje.</> : <>Nie ma jej teraz w sklepach. Napiszemy, gdy się pojawi.</>}
+              </p>
+              <ActionForm action={setWishPrice} submit="Zapisz próg">
+                <input type="hidden" name="album_id" value={album.id} />
+                <div className="field">
+                  <label htmlFor="max_price">Tylko gdy cena do (zł)</label>
+                  <input id="max_price" name="max_price" inputMode="decimal" placeholder="dowolna" defaultValue={wish?.max_price ? priceInput(wish.max_price) : ''} />
+                  <span className="hint">Zostaw puste, żeby dostać maila przy każdej nowej ofercie i obniżce.</span>
+                </div>
+              </ActionForm>
+              <p className="small" style={{ marginBottom: 0 }}><Link href="/lista-zyczen" style={{ color: 'var(--accent)' }}>Cała lista życzeń</Link></p>
+            </div>
+          )}
           {myShop && (
             <div className="panel">
               <h3>Mój sklep: {myShop.name}</h3>

@@ -19,6 +19,7 @@ import type { ImportParams } from '@/lib/discogs';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '@/lib/password';
 import { clearHits, clientIp, hit, hits } from '@/lib/ratelimit';
 import { startValuation } from '@/lib/valuation';
+import { syncWish } from '@/lib/wishlist';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -289,6 +290,7 @@ export async function saveShelf(fd: FormData) {
          status = excluded.status, rating = excluded.rating, review = excluded.review, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, albumId, status, rating && rating >= 1 && rating <= 10 ? rating : null, review);
   }
+  syncWish(user.id, albumId);
   revalidatePath(`/plyta/${slug}`);
 }
 
@@ -307,6 +309,7 @@ export async function setStatus(fd: FormData) {
        ON CONFLICT (user_id, album_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, albumId, status);
   }
+  syncWish(user.id, albumId);
   revalidatePath('/', 'layout');
 }
 
@@ -346,6 +349,7 @@ export async function toggleRelease(fd: FormData) {
        ON CONFLICT (user_id, album_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
     ).run(user.id, rel.album_id, next);
   })();
+  syncWish(user.id, rel.album_id);
   revalidatePath(`/plyta/${rel.slug}`);
 }
 
