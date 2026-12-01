@@ -62,7 +62,7 @@ type Version = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function api<T>(path: string, attempt = 0): Promise<T> {
+export async function api<T>(path: string, attempt = 0): Promise<T> {
   const token = process.env.DISCOGS_TOKEN?.trim();
   if (!token) throw new Error('Brak zmiennej DISCOGS_TOKEN na serwerze.');
   await sleep(DELAY_MS);

@@ -639,3 +639,25 @@ h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height:
 
 .gmap { height: 320px; display: block; }
 .shop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+
+/* Wycena kolekcji */
+.valuation-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; background: linear-gradient(120deg, rgb(162 89 255 / .25), rgb(255 79 163 / .12) 60%, var(--surface)); }
+.valuation-total { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
+.valuation-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.valuation-progress { display: grid; gap: 6px; font-size: .88rem; font-weight: 600; min-width: 240px; }
+.valuation-progress progress { width: 100%; accent-color: var(--accent); }
+.valuation-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
+.valuation-item { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.valuation-cover { display: block; width: 64px; }
+.valuation-main { display: grid; gap: 2px; min-width: 0; }
+.valuation-sources { list-style: none; padding: 0; margin: 8px 0 4px; display: grid; gap: 2px; font-size: .86rem; }
+.valuation-sources a, .valuation-links a { color: var(--accent); }
+.valuation-price { text-align: right; padding-top: 2px; }
+.shelf-value { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: -8px 0 22px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .valuation-head { align-items: flex-start; }
+  .valuation-actions { align-items: flex-start; }
+  .valuation-item { grid-template-columns: 52px minmax(0, 1fr); }
+  .valuation-cover { width: 52px; }
+  .valuation-price { grid-column: 2; text-align: left; padding: 0; }
+}

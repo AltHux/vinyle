@@ -17,6 +17,7 @@ import {
 import { deleteAvatar, saveAvatar } from '@/lib/avatars';
 import type { ImportParams } from '@/lib/discogs';
 import { hashPassword, verifyPassword } from '@/lib/password';
+import { startValuation } from '@/lib/valuation';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -463,4 +464,13 @@ export async function importBnEdition(_: FormState, fd: FormData): Promise<FormS
     console.error('Import BN:', error);
     return { error: 'Import nie powiódł się. Spróbuj ponownie.' };
   }
+}
+
+// ---------- Wycena kolekcji ----------
+
+/** Pobiera w tle ceny z Discogs dla płyt z półki („force” odświeża też świeże ceny). */
+export async function refreshValuation(fd: FormData) {
+  const user = await requireUser('/wycena');
+  startValuation(user.id, str(fd, 'force') === '1');
+  revalidatePath('/wycena');
 }

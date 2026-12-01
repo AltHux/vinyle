@@ -4,6 +4,8 @@ import { ALBUM_CARD_SQL, db, STATUS_LABEL, type AlbumCard, type Status } from '@
 import { currentUser } from '@/lib/auth';
 import { AlbumGrid } from '@/components/AlbumGrid';
 import { Avatar } from '@/components/Avatar';
+import { valuation } from '@/lib/valuation';
+import { zl } from '@/lib/shops';
 
 type Row = AlbumCard & { status: Status | null; my_rating: number | null; pressings: string | null };
 
@@ -70,6 +72,19 @@ export default async function UserShelf({
           {owner.bio && <p className="bio">{owner.bio}</p>}
         </div>
       </div>
+      {isMe && counts.mam > 0 && (() => {
+        // Wycena tylko dla właściciela półki, z cen zapisanych w bazie (bez zapytań do Discogs)
+        const v = valuation(owner.id);
+        return (
+          <div className="shelf-value">
+            <span>
+              Wartość kolekcji: <b>{v.priced ? `ok. ${zl(v.total)}` : 'jeszcze nie wyceniona'}</b>
+              {v.priced > 0 && v.priced < v.items.length && <span className="muted small"> (z ceną {v.priced} z {v.items.length})</span>}
+            </span>
+            <Link href="/wycena" className="btn btn-small btn-ghost">{v.priced ? 'Szczegóły wyceny' : 'Wyceń kolekcję'}</Link>
+          </div>
+        );
+      })()}
       <nav className="tabs">
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/u/${owner.username}?p=${k}`} className={tab === k ? 'active' : ''}>
