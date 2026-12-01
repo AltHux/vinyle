@@ -28,7 +28,7 @@ type Release = {
 function getAlbum(slug: string) {
   return db
     .prepare(`SELECT a.*, ar.name artist, ar.slug artist_slug, ar.country FROM albums a JOIN artists ar ON ar.id = a.artist_id WHERE a.slug = ?`)
-    .get(slug) as Album | undefined;
+    .get(slug) as (Album & { discogs_master_id: number | null }) | undefined;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -299,6 +299,11 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
             <div><dt>Komentarze</dt><dd><a href="#komentarze">{comments.length}</a></dd></div>
           </dl>
           {album.description && <p className="description">{album.description}</p>}
+          {album.discogs_master_id && (
+            <p className="small muted">
+              <a href={`https://www.discogs.com/master/${album.discogs_master_id}`} target="_blank" rel="noopener">Dane z Discogs</a>
+            </p>
+          )}
 
           {offers.length > 0 && (
             <section className="offers" id="sklepy">
