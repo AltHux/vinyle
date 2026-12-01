@@ -18,6 +18,7 @@ import { deleteAvatar, saveAvatar } from '@/lib/avatars';
 import type { ImportParams } from '@/lib/discogs';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { startValuation } from '@/lib/valuation';
+import { parsePrice } from '@/lib/shops';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -473,4 +474,36 @@ export async function refreshValuation(fd: FormData) {
   const user = await requireUser('/wycena');
   startValuation(user.id, str(fd, 'force') === '1');
   revalidatePath('/wycena');
+}
+
+/** Cena płyty wpisana przez właściciela (np. z oferty na Allegro lub OLX) albo jej usunięcie. */
+export async function saveUserPrice(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser('/wycena');
+  const albumId = optInt(fd, 'album_id');
+  const releaseId = optInt(fd, 'release_id') ?? 0;
+  if (!albumId) return { error: 'Nie ma takiej płyty.' };
+  if (str(fd, 'remove') === '1') {
+    db.prepare('DELETE FROM user_prices WHERE user_id = ? AND album_id = ? AND release_id = ?').run(user.id, albumId, releaseId);
+    revalidatePath('/wycena');
+    return { ok: 'Usunięto Twoją cenę.' };
+  }
+  const price = parsePrice(str(fd, 'price'));
+  if (!price) return { error: 'Wpisz cenę w złotych, np. 89 albo 89,99.' };
+  const rawUrl = str(fd, 'url');
+  let url: string | null = null;
+  if (rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error();
+      url = u.toString().slice(0, 500);
+    } catch {
+      return { error: 'Link do oferty powinien zaczynać się od https://.' };
+    }
+  }
+  db.prepare(
+    `INSERT INTO user_prices (user_id, album_id, release_id, price, url, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT (user_id, album_id, release_id) DO UPDATE SET price = excluded.price, url = excluded.url, updated_at = CURRENT_TIMESTAMP`,
+  ).run(user.id, albumId, releaseId, price, url);
+  revalidatePath('/wycena');
+  return { ok: 'Zapisano.' };
 }

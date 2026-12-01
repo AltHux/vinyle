@@ -661,3 +661,10 @@ h2 .count { display: inline-grid; place-items: center; min-width: 1.6em; height:
   .valuation-cover { width: 52px; }
   .valuation-price { grid-column: 2; text-align: left; padding: 0; }
 }
+.valuation-sources li.own b { color: var(--accent); }
+.price-details { margin-top: 6px; font-size: .86rem; }
+.price-details summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.price-form { margin-top: 8px; display: grid; gap: 6px; }
+.price-form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.price-form-row input { flex: 1 1 260px; min-width: 0; }
+.price-form-row input.price-form-price { flex: 0 1 120px; }

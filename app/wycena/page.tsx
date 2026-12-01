@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { searchLinks, startValuation, valuation, valuationJob } from '@/lib/valuation';
+import { OWN, searchLinks, startValuation, userPrice, valuation, valuationJob } from '@/lib/valuation';
+import { PriceForm } from '@/components/PriceForm';
 import { zl } from '@/lib/shops';
 import { plural } from '@/lib/plural';
 import { timeAgo } from '@/lib/time';
@@ -52,8 +53,8 @@ export default async function ValuationPage() {
       {job?.error && <p className="error">{job.error}</p>}
 
       <p className="small muted">
-        Szacunek to sugerowana cena Discogs dla stanu VG+ (z historii sprzedaży), a gdy jej nie ma, mediana ofert sklepów w Vinyle,
-        a na końcu najtańsza oferta na Discogs. Discogs podaje ceny w euro, przeliczamy je średnim kursem NBP. Gdy wskażesz na stronie
+        Szacunek to Twoja cena wpisana przy płycie (np. z oferty na Allegro lub OLX), a bez niej sugerowana cena Discogs dla stanu VG+
+        (z historii sprzedaży), mediana ofert sklepów w Vinyle i na końcu najtańsza oferta na Discogs. Discogs podaje ceny w euro, przeliczamy je średnim kursem NBP. Gdy wskażesz na stronie
         płyty swoje wydanie, wycena dotyczy dokładnie tego pressingu. Wycenę widzisz tylko Ty.
       </p>
 
@@ -79,7 +80,7 @@ export default async function ValuationPage() {
                 {it.sources.length > 0 && (
                   <ul className="valuation-sources">
                     {it.sources.map((s) => (
-                      <li key={s.name}>
+                      <li key={s.name} className={s.name === OWN ? 'own' : undefined}>
                         {s.url ? (
                           <a href={s.url} {...(s.url.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>{s.name}</a>
                         ) : s.name}
@@ -94,6 +95,20 @@ export default async function ValuationPage() {
                     <span key={l.name}>{i > 0 && ' · '}<a href={l.url} target="_blank" rel="noopener">{l.name}</a></span>
                   ))}
                 </span>
+                {(() => {
+                  const own = userPrice(user.id, it.album_id, it.release_id);
+                  return (
+                    <details className="price-details">
+                      <summary>{own ? 'Zmień swoją cenę' : 'Dodaj cenę z Allegro, OLX lub innej oferty'}</summary>
+                      <PriceForm
+                        albumId={it.album_id}
+                        releaseId={it.release_id}
+                        price={own ? (own.price / 100).toFixed(2).replace('.', ',') : null}
+                        url={own?.url ?? null}
+                      />
+                    </details>
+                  );
+                })()}
               </div>
               <div className="valuation-price">
                 {it.estimate != null ? (

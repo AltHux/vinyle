@@ -147,14 +147,53 @@ async function refreshDiscogsRelease(id: number) {
 // ---------- Wycena ----------
 
 export type Source = { name: string; value: number; detail: string; url?: string };
+export const OWN = 'Twoja cena';
 export type ItemValue = Item & { sources: Source[]; estimate: number | null; low: number | null; high: number | null; missing: boolean };
 
 const discogsUrl = (id: number) => `https://www.discogs.com/sell/release/${id}?ev=rb`;
 
+/** Serwis z linku do oferty wklejonego przez użytkownika (do podpisu źródła ceny). */
+export function marketName(url: string | null) {
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    const known: [RegExp, string][] = [
+      [/(^|\.)allegro\.(pl|cz|sk)$|(^|\.)allegrolokalnie\.pl$/, 'Allegro'],
+      [/(^|\.)olx\.pl$/, 'OLX'],
+      [/(^|\.)vinted\.pl$/, 'Vinted'],
+      [/(^|\.)discogs\.com$/, 'Discogs'],
+      [/(^|\.)ebay\.[a-z.]+$/, 'eBay'],
+    ];
+    return known.find(([re]) => re.test(host))?.[1] ?? host;
+  } catch {
+    return null;
+  }
+}
+
+export type UserPrice = { price: number; url: string | null; updated_at: string };
+
+export function userPrice(userId: number, albumId: number, releaseId: number | null) {
+  return db
+    .prepare('SELECT price, url, updated_at FROM user_prices WHERE user_id = ? AND album_id = ? AND release_id = ?')
+    .get(userId, albumId, releaseId ?? 0) as UserPrice | undefined;
+}
+
 /** Wycena pozycji z danych w bazie i w pamięci podręcznej (bez zapytań do API). */
-export function valueItem(item: Item): ItemValue {
+export function valueItem(item: Item, userId: number): ItemValue {
   const sources: Source[] = [];
   let missing = false;
+
+  // Cena wpisana przez właściciela (np. z Allegro lub OLX, których ofert nie da się pobrać przez API)
+  const own = userPrice(userId, item.album_id, item.release_id);
+  if (own) {
+    const market = marketName(own.url);
+    sources.push({
+      name: OWN,
+      value: own.price,
+      detail: market ? `z ${market}` : 'wpisana przez Ciebie',
+      url: own.url ?? undefined,
+    });
+  }
 
   const shops = shopPrices(item.album_id, item.release_id);
   if (shops.prices.length) {
@@ -196,9 +235,9 @@ export function valueItem(item: Item): ItemValue {
     if (g != null) sources.push({ name: 'Discogs: sugerowana cena', value: g, detail: 'stan VG+, z historii sprzedaży', url: discogsUrl(item.discogs_release_id) });
   }
 
-  // Szacunek: cena sugerowana z historii sprzedaży, potem mediana ofert sklepów w Vinyle, na końcu najtańsza oferta na Discogs
+  // Szacunek: Twoja cena, potem sugerowana z historii sprzedaży Discogs, mediana ofert sklepów w Vinyle, najtańsza oferta na Discogs
   const pick = (n: string) => sources.find((s) => s.name === n)?.value;
-  const estimate = pick('Discogs: sugerowana cena') ?? pick('Sklepy w Vinyle') ?? pick('Discogs: najtańsza oferta') ?? null;
+  const estimate = pick(OWN) ?? pick('Discogs: sugerowana cena') ?? pick('Sklepy w Vinyle') ?? pick('Discogs: najtańsza oferta') ?? null;
   const vals = sources.map((s) => s.value);
   return {
     ...item,
@@ -211,7 +250,7 @@ export function valueItem(item: Item): ItemValue {
 }
 
 export function valuation(userId: number) {
-  const items = collectionItems(userId).map(valueItem);
+  const items = collectionItems(userId).map((it) => valueItem(it, userId));
   const priced = items.filter((i) => i.estimate != null);
   const sum = (k: 'estimate' | 'low' | 'high') => priced.reduce((s, i) => s + (i[k] ?? 0), 0);
   const fetched = db
@@ -297,7 +336,7 @@ export function startValuation(userId: number, force = false) {
 
 // ---------- Linki do wyszukiwania na innych serwisach ----------
 
-/** Linki do wyników wyszukiwania (bez pobierania danych: OLX nie ma publicznego API, a Allegro wymaga kluczy aplikacji). */
+/** Linki do wyników wyszukiwania (bez pobierania danych: OLX nie ma publicznego API, a Allegro usunęło wyszukiwanie ofert z publicznego API). */
 export function searchLinks(artist: string, title: string) {
   const q = `${artist} ${title} winyl`;
   return [

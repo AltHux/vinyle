@@ -230,6 +230,16 @@ function migrate(db: Database.Database) {
       data TEXT NOT NULL,
       fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    -- Cena płyty wpisana przez właściciela (np. z oferty na Allegro lub OLX); release_id = 0 oznacza album bez wskazanego wydania
+    CREATE TABLE IF NOT EXISTS user_prices (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      release_id INTEGER NOT NULL DEFAULT 0,
+      price INTEGER NOT NULL CHECK (price > 0),
+      url TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, album_id, release_id)
+    );
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
