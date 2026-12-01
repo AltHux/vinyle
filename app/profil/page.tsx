@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/ActionForm';
 import { Avatar } from '@/components/Avatar';
-import { changeEmail, changePassword, removeAvatar, updateProfile, uploadAvatar } from '@/app/actions';
+import { changeEmail, changePassword, removeAvatar, setProfileVisibility, updateProfile, uploadAvatar } from '@/app/actions';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { SHOP_STATUS_LABEL, shopOf } from '@/lib/shops';
@@ -11,12 +11,13 @@ export const metadata = { title: 'Mój profil' };
 export default async function Page({ searchParams }: { searchParams: Promise<{ haslo?: string }> }) {
   const user = await requireUser('/profil');
   const { haslo } = await searchParams;
-  const p = db.prepare('SELECT email, email_verified_at, birth_date, bio, created_at FROM users WHERE id = ?').get(user.id) as {
+  const p = db.prepare('SELECT email, email_verified_at, birth_date, bio, created_at, profile_public FROM users WHERE id = ?').get(user.id) as {
     email: string | null;
     email_verified_at: string | null;
     birth_date: string | null;
     bio: string | null;
     created_at: string;
+    profile_public: number;
   };
 
   const shop = shopOf(user.id);
@@ -32,7 +33,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ h
         <div>
           <h2 style={{ margin: 0 }}>{user.username}</h2>
           <p className="muted small" style={{ margin: '4px 0 8px' }}>W Vinyle od {p.created_at.slice(0, 10)}</p>
-          <Link href={`/u/${user.username}`} style={{ color: 'var(--accent)' }}>Zobacz publiczny profil i półkę</Link>
+          <Link href={`/u/${user.username}`} style={{ color: 'var(--accent)' }}>
+            {p.profile_public ? 'Zobacz publiczny profil i półkę' : 'Zobacz swoją półkę (profil prywatny)'}
+          </Link>
+          {' · '}
+          <Link href="/obserwowani" style={{ color: 'var(--accent)' }}>Nowości od obserwowanych</Link>
         </div>
       </section>
 
@@ -81,6 +86,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ h
             <textarea name="bio" rows={4} maxLength={500} defaultValue={p.bio ?? ''} placeholder="Co zbierasz, czego słuchasz, czego szukasz…" />
             <span className="hint">Widoczne na Twoim publicznym profilu. Do 500 znaków.</span>
           </div>
+        </ActionForm>
+      </section>
+
+      <section className="panel" id="prywatnosc">
+        <h3>Kto widzi mój profil</h3>
+        <ActionForm action={setProfileVisibility} submit="Zapisz">
+          <div className="visibility">
+            <label className="check">
+              <input type="radio" name="visibility" value="public" defaultChecked={!!p.profile_public} />
+              <span>
+                <b>Publiczny</b>
+                <span className="muted small">Każdy widzi Twoją półkę, oceny, opis oraz kogo obserwujesz. Inni mogą Cię obserwować i widzą Twoje nowości.</span>
+              </span>
+            </label>
+            <label className="check">
+              <input type="radio" name="visibility" value="private" defaultChecked={!p.profile_public} />
+              <span>
+                <b>Prywatny</b>
+                <span className="muted small">Inni widzą tylko Twoją nazwę i zdjęcie. Nikt nie może zacząć Cię obserwować, a Twoje nowości znikają z ich feedów.</span>
+              </span>
+            </label>
+          </div>
+          <span className="hint">Opinie i komentarze pod płytami są widoczne zawsze, z Twoją nazwą. Adresu e-mail i daty urodzenia nie pokazujemy nikomu.</span>
         </ActionForm>
       </section>
 

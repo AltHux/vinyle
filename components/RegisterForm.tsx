@@ -38,6 +38,9 @@ export function RegisterForm({ minAge, maxBirth }: { minAge: number; maxBirth: s
           <Link href="/prywatnosc" target="_blank">politykę prywatności</Link>.
         </span>
       </label>
+      <p className="hint">
+        Twoja półka i opinie będą widoczne dla innych, a kolekcjonerzy będą mogli Cię obserwować. Możesz ukryć profil w ustawieniach profilu.
+      </p>
       {state?.error && <p className="error">{state.error}</p>}
       <button className="btn" disabled={pending}>{pending ? 'Zakładanie konta…' : 'Załóż konto'}</button>
     </form>

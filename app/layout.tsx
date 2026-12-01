@@ -56,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user ? (
                 <>
                   <Link href="/polka" className="nav-tab">Moja półka</Link>
+                  <Link href="/obserwowani">Obserwowani</Link>
                   {shop && (
                     <Link href="/sklep/panel" className="nav-tab">Mój sklep{freshOrders > 0 && <span className="badge" title="Nowe zamówienia">{freshOrders}</span>}</Link>
                   )}
