@@ -80,7 +80,7 @@ export async function api<T>(path: string, attempt = 0, background = false): Pro
   let res: Response;
   try {
     res = await fetch(API + path, {
-      headers: { Authorization: `Discogs token=${token}`, 'User-Agent': 'VinyleApp/1.0 +https://vinyle.onrender.com' },
+      headers: { Authorization: `Discogs token=${token}`, 'User-Agent': 'VinyleApp/1.0 +https://mojevinyle.pl' },
     });
   } catch (e) {
     const cause = (e as { cause?: { message?: string } }).cause?.message;
