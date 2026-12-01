@@ -38,9 +38,21 @@ export default function Page() {
             </tr>
             <tr>
               <td data-l="Dane">Zdjęcie profilowe, opis, półka, oceny, opinie, komentarze, dodane płyty</td>
-              <td data-l="Cel">Publiczny profil i funkcje społecznościowe Serwisu</td>
+              <td data-l="Cel">
+                Profil i funkcje społecznościowe Serwisu. Profil jest domyślnie publiczny; w ustawieniach profilu możesz go ukryć, wtedy inni widzą
+                tylko nazwę i zdjęcie. Opinie i komentarze pod płytami są widoczne zawsze.
+              </td>
               <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
               <td data-l="Jak długo">Do usunięcia przez Ciebie lub usunięcia konta (dane płyt w katalogu zostają bez autora)</td>
+            </tr>
+            <tr>
+              <td data-l="Dane">Lista osób, które obserwujesz i które obserwują Ciebie</td>
+              <td data-l="Cel">
+                Obserwowanie innych kolekcjonerów i pokazywanie Ci nowości z ich półek. Przy publicznym profilu listy są widoczne dla innych;
+                osoby z prywatnym profilem nie są na nich pokazywane. Nowości trafiają do obserwujących tylko z publicznych profili.
+              </td>
+              <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
+              <td data-l="Jak długo">Do przestania obserwowania lub usunięcia konta</td>
             </tr>
             <tr>
               <td data-l="Dane">Dane sklepu i osoby, która go prowadzi: nazwa, adres, telefon, e-mail, NIP, rachunek bankowy, położenie na mapie</td>
