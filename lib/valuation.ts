@@ -217,7 +217,7 @@ export function valuation(userId: number) {
   const fetched = db
     .prepare("SELECT MAX(fetched_at) t FROM price_cache WHERE key LIKE 'discogs:stats:%'")
     .get() as { t: string | null };
-  return {
+  const result = {
     items,
     total: sum('estimate'),
     low: sum('low'),
@@ -226,6 +226,31 @@ export function valuation(userId: number) {
     missing: items.filter((i) => i.missing).length,
     lastFetched: fetched.t,
   };
+  saveSnapshot(userId, result);
+  return result;
+}
+
+/**
+ * Zapisuje dzisiejszą wartość kolekcji do historii (wykres na /statystyki).
+ * Jedna migawka na dzień: każde przeliczenie tego dnia ją nadpisuje, więc zostaje ostatni stan dnia.
+ * Pustej wyceny nie zapisujemy, chyba że kolekcja naprawdę jest pusta (np. po zdjęciu wszystkich płyt z półki).
+ */
+function saveSnapshot(userId: number, v: { total: number; low: number; high: number; priced: number; items: unknown[] }) {
+  if (v.priced === 0 && v.items.length > 0) return;
+  const day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
+  db.prepare(
+    `INSERT INTO value_snapshots (user_id, day, total, low, high, priced, items) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, day) DO UPDATE SET total = excluded.total, low = excluded.low, high = excluded.high,
+       priced = excluded.priced, items = excluded.items`,
+  ).run(userId, day, v.total, v.low, v.high, v.priced, v.items.length);
+}
+
+export type Snapshot = { day: string; total: number; low: number; high: number; priced: number; items: number };
+
+export function valueHistory(userId: number): Snapshot[] {
+  return db
+    .prepare('SELECT day, total, low, high, priced, items FROM value_snapshots WHERE user_id = ? ORDER BY day')
+    .all(userId) as Snapshot[];
 }
 
 // ---------- Odświeżanie w tle ----------
@@ -290,6 +315,12 @@ export function startValuation(userId: number, force = false) {
       job.error = (e as Error).message;
     } finally {
       job.finished = Date.now();
+      // Po pobraniu cen od razu zapisujemy migawkę wartości, nawet jeśli użytkownik zamknął stronę
+      try {
+        valuation(userId);
+      } catch {
+        // Migawka nie jest krytyczna
+      }
     }
   });
   return job;

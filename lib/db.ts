@@ -230,6 +230,17 @@ function migrate(db: Database.Database) {
       data TEXT NOT NULL,
       fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    -- Migawki wartości kolekcji (jedna na użytkownika i dzień, nadpisywana przy każdym przeliczeniu wyceny tego dnia)
+    CREATE TABLE IF NOT EXISTS value_snapshots (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      total INTEGER NOT NULL,
+      low INTEGER NOT NULL,
+      high INTEGER NOT NULL,
+      priced INTEGER NOT NULL,
+      items INTEGER NOT NULL,
+      PRIMARY KEY (user_id, day)
+    );
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);

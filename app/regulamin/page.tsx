@@ -154,6 +154,7 @@ export default function Page() {
       <ol>
         <li>Wycena pokazuje orientacyjną wartość płyt z Twojej półki na podstawie ofert sklepów w Serwisie i cen z rynku Discogs, przeliczonych na złote według kursu NBP.</li>
         <li>Wycena ma charakter wyłącznie informacyjny. Nie jest ofertą kupna ani ekspertyzą rzeczoznawcy i nie uwzględnia stanu konkretnego egzemplarza. Operator nie gwarantuje, że płytę da się sprzedać za podaną kwotę.</li>
+        <li>Serwis zapisuje raz dziennie szacowaną wartość Twojej kolekcji, żeby pokazać jej zmiany na wykresie w statystykach. Historię wyceny i statystyki widzisz tylko Ty.</li>
       </ol>
 
       <h2 id="odpowiedzialnosc">8. Odpowiedzialność</h2>

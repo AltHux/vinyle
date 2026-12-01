@@ -43,6 +43,12 @@ export default function Page() {
               <td data-l="Jak długo">Do usunięcia przez Ciebie lub usunięcia konta (dane płyt w katalogu zostają bez autora)</td>
             </tr>
             <tr>
+              <td data-l="Dane">Historia wyceny kolekcji (jedna kwota dziennie)</td>
+              <td data-l="Cel">Wykres wartości kolekcji widoczny tylko dla Ciebie</td>
+              <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
+              <td data-l="Jak długo">Do usunięcia konta</td>
+            </tr>
+            <tr>
               <td data-l="Dane">Dane sklepu i osoby, która go prowadzi: nazwa, adres, telefon, e-mail, NIP, rachunek bankowy, położenie na mapie</td>
               <td data-l="Cel">Weryfikacja sklepu, prezentacja sklepu kupującym, identyfikacja sprzedawcy (art. 30 DSA)</td>
               <td data-l="Podstawa">Wykonanie umowy, lit. b; obowiązek prawny, lit. c</td>
