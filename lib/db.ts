@@ -224,6 +224,12 @@ function migrate(db: Database.Database) {
       price INTEGER NOT NULL,
       quantity INTEGER NOT NULL
     );
+    -- Pamięć podręczna cen z zewnętrznych źródeł (Discogs, kurs NBP), żeby nie pytać API przy każdym wejściu na wycenę
+    CREATE TABLE IF NOT EXISTS price_cache (
+      key TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
