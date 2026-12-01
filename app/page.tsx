@@ -4,6 +4,8 @@ import { AlbumGrid } from '@/components/AlbumGrid';
 import { Cover } from '@/components/Cover';
 import { currentUser } from '@/lib/auth';
 import { plural } from '@/lib/plural';
+import { feed } from '@/lib/social';
+import { FeedList } from '@/components/FeedList';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +13,7 @@ export default async function Home() {
   const user = await currentUser();
   const popular = db.prepare(`${ALBUM_CARD_SQL} ORDER BY owners DESC, ratings DESC, a.year DESC LIMIT 12`).all() as AlbumCard[];
   const newest = db.prepare(`${ALBUM_CARD_SQL} ORDER BY a.created_at DESC, a.id DESC LIMIT 6`).all() as AlbumCard[];
+  const fromFollowed = user ? feed(user.id, 4) : [];
   const genres = db
     .prepare('SELECT g.name, g.slug, COUNT(ag.album_id) n FROM genres g LEFT JOIN album_genres ag ON ag.genre_id = g.id GROUP BY g.id ORDER BY n DESC')
     .all() as { name: string; slug: string; n: number }[];
@@ -50,6 +53,16 @@ export default async function Home() {
           ))}
         </div>
       </section>
+
+      {fromFollowed.length > 0 && (
+        <>
+          <div className="section-head">
+            <h2>Od obserwowanych</h2>
+            <Link href="/obserwowani" className="small">Wszystkie nowości</Link>
+          </div>
+          <FeedList items={fromFollowed} compact />
+        </>
+      )}
 
       <div className="section-head">
         <h2>Gatunki</h2>

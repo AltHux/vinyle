@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
       disallow: [
-        '/polka', '/profil', '/koszyk', '/zamowienia', '/sklep/', '/admin', '/dodaj', '/wycena',
+        '/polka', '/profil', '/koszyk', '/zamowienia', '/sklep/', '/admin', '/dodaj', '/wycena', '/obserwowani',
         '/logowanie', '/rejestracja', '/haslo', '/potwierdz', '/plyty?q=',
       ],
     },
