@@ -52,7 +52,7 @@ export default function Page() {
             <li>konta użytkownika z profilem, zdjęciem i opisem (publicznym albo prywatnym) oraz obserwowania innych kolekcjonerów,</li>
             <li>półki kolekcjonera: oznaczania płyt jako posiadane, chciane lub przesłuchane, ocen i opinii,</li>
             <li>dodawania płyt i wydań do wspólnego katalogu oraz komentarzy pod płytami,</li>
-            <li>wyceny kolekcji na podstawie ofert sklepów w Serwisie i cen z serwisu Discogs,</li>
+            <li>wyceny kolekcji na podstawie ofert sklepów w Serwisie,</li>
             <li>konta sklepu z płytami (asortyment, zamówienia, skaner kodów kreskowych),</li>
             <li>koszyka i składania zamówień w sklepach prezentowanych w Serwisie.</li>
           </ul>
@@ -156,7 +156,7 @@ export default function Page() {
 
       <h2 id="wycena">7. Wycena kolekcji</h2>
       <ol>
-        <li>Wycena pokazuje orientacyjną wartość płyt z Twojej półki na podstawie ofert sklepów w Serwisie i cen z rynku Discogs, przeliczonych na złote według kursu NBP.</li>
+        <li>Wycena pokazuje orientacyjną wartość płyt z Twojej półki na podstawie ofert zweryfikowanych sklepów w Serwisie.</li>
         <li>Wycena ma charakter wyłącznie informacyjny. Nie jest ofertą kupna ani ekspertyzą rzeczoznawcy i nie uwzględnia stanu konkretnego egzemplarza. Operator nie gwarantuje, że płytę da się sprzedać za podaną kwotę.</li>
         <li>Serwis zapisuje raz dziennie szacowaną wartość Twojej kolekcji, żeby pokazać jej zmiany na wykresie w statystykach. Historię wyceny i statystyki widzisz tylko Ty.</li>
       </ol>

@@ -38,7 +38,7 @@ Produkcyjnie: `npm run build && npm start`.
 | `/sklep/panel` | panel sklepu: zamówienia ze zmianą statusu, asortyment (płyty z katalogu z ceną, liczbą sztuk i stanem), dane sklepu |
 | `/koszyk`, `/zamowienia` | koszyk podzielony na sklepy, zamówienie z odbiorem lub wysyłką, lista zamówień kupującego |
 | `/lista-zyczen` | płyty „Chcę kupić” z najtańszą ofertą w sklepach Vinyle; mail, gdy płyta pojawi się w zweryfikowanym sklepie albo stanieje (opcjonalny próg ceny na stronie płyty), wypisanie linkiem z maila (`/alerty/wypisz`) |
-| `/wycena` | wycena kolekcji (płyty „Mam”): oferty sklepów w Vinyle i rynek Discogs (najtańsza oferta, sugerowana cena VG+), euro przeliczane kursem NBP, ceny w `price_cache` odświeżane w tle; widoczna tylko dla właściciela |
+| `/wycena` | wycena kolekcji (płyty „Mam”) z ofert zweryfikowanych sklepów w Vinyle; ceny z Discogs wyłączone, bo regulamin API zabrania ich komercyjnego użycia |
 | `/admin/sklepy` | weryfikacja sklepów przez administratorów (ADMIN_USERS) |
 
 Model danych (`lib/db.ts`):

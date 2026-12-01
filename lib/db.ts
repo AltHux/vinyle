@@ -236,12 +236,14 @@ function migrate(db: Database.Database) {
       price INTEGER NOT NULL,
       quantity INTEGER NOT NULL
     );
-    -- Pamięć podręczna cen z zewnętrznych źródeł (Discogs, kurs NBP), żeby nie pytać API przy każdym wejściu na wycenę
+    -- Pamięć podręczna danych z zewnętrznych źródeł (dawniej ceny Discogs i kurs NBP do wyceny)
     CREATE TABLE IF NOT EXISTS price_cache (
       key TEXT PRIMARY KEY,
       data TEXT NOT NULL,
       fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    -- Ceny z Discogs to wg regulaminu API dane bez prawa do użytku komercyjnego: nie pobieramy ich i nie trzymamy
+    DELETE FROM price_cache WHERE key LIKE 'discogs:%';
     -- Import kolekcji i listy życzeń użytkownika z jego konta Discogs na półkę
     CREATE TABLE IF NOT EXISTS discogs_user_imports (
       id INTEGER PRIMARY KEY,

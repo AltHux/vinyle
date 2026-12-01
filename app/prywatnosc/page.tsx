@@ -106,7 +106,7 @@ export default function Page() {
         Kopię zabezpieczeń możesz otrzymać, pisząc na {mail}.
       </p>
       <p>
-        Do serwisu Discogs wysyłamy tylko identyfikatory płyt, żeby pobrać ceny i dane katalogowe. Nie przekazujemy Discogs Twoich danych.
+        Do serwisu Discogs wysyłamy identyfikatory płyt i kody kreskowe, żeby pobrać dane katalogowe, a przy imporcie kolekcji nazwę konta Discogs, którą podasz. Nie przekazujemy Discogs innych Twoich danych.
       </p>
 
       <h2 id="zewnetrzne">4. Treści z zewnętrznych serwisów</h2>
