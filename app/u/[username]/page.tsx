@@ -68,6 +68,7 @@ export default async function UserShelf({
             {owner.username} · w Vinyle od {owner.created_at.slice(0, 10)}
             {isMe && <> · <Link href={`/u/${owner.username}`} style={{ color: 'var(--accent)' }}>link do udostępnienia</Link></>}
             {isMe && <> · <Link href="/profil" style={{ color: 'var(--accent)' }}>edytuj profil</Link></>}
+            {isMe && <> · <Link href="/polka/import" style={{ color: 'var(--accent)' }}>importuj z Discogs</Link></>}
           </p>
           {owner.bio && <p className="bio">{owner.bio}</p>}
         </div>
@@ -94,7 +95,7 @@ export default async function UserShelf({
       </nav>
       {shown.length === 0 ? (
         <p className="muted">
-          Pusto. {isMe && <Link href="/plyty" style={{ color: 'var(--accent)' }}>Przeglądaj katalog</Link>}
+          Pusto. {isMe && <><Link href="/plyty" style={{ color: 'var(--accent)' }}>Przeglądaj katalog</Link> albo <Link href="/polka/import" style={{ color: 'var(--accent)' }}>zaimportuj kolekcję z Discogs</Link>.</>}
           {isMe && ' i oznaczaj płyty na ich stronach.'}
         </p>
       ) : (

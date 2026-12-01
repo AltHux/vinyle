@@ -38,7 +38,7 @@ export type ImportParams =
   | { mode: 'all'; country?: string; yearFrom?: number; yearTo?: number; limit: number }
   | { mode: 'ids'; ids: number[] };
 
-type Master = {
+export type Master = {
   id: number | null;
   title: string;
   year?: number;
@@ -62,10 +62,21 @@ type Version = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function api<T>(path: string, attempt = 0): Promise<T> {
+// Importy w tle (adminowy i z kolekcji użytkowników) dzielą jeden limit tokena serwera,
+// więc ustawiają się w jednej kolejce: jedno zapytanie co DELAY_MS, niezależnie od liczby importów
+const gate = globalThis as unknown as { __discogsNextSlot?: number };
+async function backgroundSlot() {
+  const now = Date.now();
+  const slot = Math.max(now, gate.__discogsNextSlot ?? 0);
+  gate.__discogsNextSlot = slot + DELAY_MS;
+  await sleep(slot - now);
+}
+
+/** `background`: zapytanie z importu w tle, czeka na swoją kolej we wspólnej kolejce. */
+export async function api<T>(path: string, attempt = 0, background = false): Promise<T> {
   const token = process.env.DISCOGS_TOKEN?.trim();
   if (!token) throw new Error('Brak zmiennej DISCOGS_TOKEN na serwerze.');
-  await sleep(DELAY_MS);
+  await (background ? backgroundSlot() : sleep(DELAY_MS));
   let res: Response;
   try {
     res = await fetch(API + path, {
@@ -77,18 +88,18 @@ export async function api<T>(path: string, attempt = 0): Promise<T> {
   }
   if (res.status === 429 && attempt < 3) {
     await sleep(60_000);
-    return api(path, attempt + 1);
+    return api(path, attempt + 1, background);
   }
   if (res.status === 401) throw new Error('Discogs odrzucił token (401). Sprawdź DISCOGS_TOKEN.');
   if (!res.ok) {
     const body = (await res.text().catch(() => '')).slice(0, 200);
-    throw new Error(`Discogs ${res.status} dla ${path}${body ? `: ${body}` : ''}`);
+    throw Object.assign(new Error(`Discogs ${res.status} dla ${path}${body ? `: ${body}` : ''}`), { status: res.status });
   }
   return res.json() as Promise<T>;
 }
 
 /** Nazwy wykonawców w Discogs mają dopiski „(2)” dla rozróżnienia imienników. */
-const cleanArtist = (n: string) => n.replace(/\s\(\d+\)$/, '').replace(/^(.+), The$/, 'The $1').trim();
+export const cleanArtist = (n: string) => n.replace(/\s\(\d+\)$/, '').replace(/^(.+), The$/, 'The $1').trim();
 
 /** Wyciąga ID masterów z wklejonego tekstu: linki discogs.com/master/123 lub same liczby. */
 export function parseMasterIds(text: string): number[] {
@@ -101,7 +112,7 @@ function log(jobId: number, line: string) {
   db.prepare("UPDATE import_jobs SET log = substr(log || ? || char(10), -20000) WHERE id = ?").run(line, jobId);
 }
 
-function genreIds(master: Master) {
+export function genreIds(master: Master) {
   const pairs = new Map<string, string>();
   for (const g of master.genres ?? []) {
     const m = GENRE_MAP[g] ?? [slugify(g), g];
@@ -165,7 +176,10 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     let releases = 0;
+    // Wydania dodane wcześniej z kolekcji użytkownika nie mają kraju: uzupełniamy go z listy wersji
+    const fillCountry = db.prepare('UPDATE releases SET country = COALESCE(country, ?) WHERE discogs_release_id = ?');
     for (const v of vinyl) {
+      if (v.country) fillCountry.run(v.country, v.id);
       const catno = v.catno && v.catno !== 'none' ? v.catno : null;
       if (catno && existingCat.has(catno.replace(/\s/g, '').toLowerCase())) continue;
       const year = parseInt(v.released ?? '', 10) || null;
@@ -175,12 +189,19 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
   })();
 }
 
-async function importMaster(jobId: number, masterId: number, userId: number) {
-  const master = await api<Master>(`/masters/${masterId}`);
+/** Pobiera mastera z wydaniami winylowymi i zapisuje w katalogu (dopisuje brakujące wydania, tracklistę, gatunki). */
+export async function fetchAndSaveMaster(masterId: number, userId: number) {
+  const master = await api<Master>(`/masters/${masterId}`, 0, true);
   const versions = await api<{ versions: Version[] }>(
     `/masters/${masterId}/versions?format=Vinyl&sort=released&sort_order=asc&per_page=${MAX_VERSIONS}`,
+    0,
+    true,
   );
-  const { created, releases } = saveMaster(master, versions.versions ?? [], userId);
+  return { master, ...saveMaster(master, versions.versions ?? [], userId) };
+}
+
+async function importMaster(jobId: number, masterId: number, userId: number) {
+  const { master, created, releases } = await fetchAndSaveMaster(masterId, userId);
   const name = `${cleanArtist(master.artists?.[0]?.name ?? '?')} – ${master.title}`;
   log(jobId, `${created ? '+' : '~'} ${name} (${releases} wydań)`);
   return created;
@@ -194,7 +215,7 @@ async function* searchMasters(p: Omit<Extract<ImportParams, { mode: 'search' }>,
   if (p.yearFrom || p.yearTo) q.set('year', `${p.yearFrom ?? 1900}-${p.yearTo ?? new Date().getFullYear()}`);
   for (let page = 1; ; page++) {
     q.set('page', String(page));
-    const res = await api<{ results: { id: number; type: string }[]; pagination: { pages: number } }>(`/database/search?${q}`);
+    const res = await api<{ results: { id: number; type: string }[]; pagination: { pages: number } }>(`/database/search?${q}`, 0, true);
     for (const r of res.results) if (r.type === 'master') yield r.id;
     if (page >= res.pagination.pages) return;
   }

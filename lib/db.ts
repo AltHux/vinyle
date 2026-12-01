@@ -230,8 +230,31 @@ function migrate(db: Database.Database) {
       data TEXT NOT NULL,
       fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    -- Import kolekcji i listy życzeń użytkownika z jego konta Discogs na półkę
+    CREATE TABLE IF NOT EXISTS discogs_user_imports (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      discogs_user TEXT NOT NULL,
+      lists TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'done', 'failed', 'stopped')),
+      phase TEXT NOT NULL DEFAULT 'lista' CHECK (phase IN ('lista', 'katalog')),
+      total INTEGER NOT NULL DEFAULT 0,
+      done INTEGER NOT NULL DEFAULT 0,
+      owned INTEGER NOT NULL DEFAULT 0,
+      wanted INTEGER NOT NULL DEFAULT 0,
+      new_albums INTEGER NOT NULL DEFAULT 0,
+      not_vinyl INTEGER NOT NULL DEFAULT 0,
+      enrich_total INTEGER NOT NULL DEFAULT 0,
+      enrich_done INTEGER NOT NULL DEFAULT 0,
+      stop_requested INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      finished_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_discogs_user_imports_user ON discogs_user_imports(user_id, id);
     -- Import przerwany restartem serwera nie wznowi się sam
     UPDATE import_jobs SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
+    UPDATE discogs_user_imports SET status = 'stopped', finished_at = CURRENT_TIMESTAMP WHERE status = 'running';
   `);
   // Kod kreskowy wydania (EAN-13, same cyfry), uzupełniany przy skanowaniu w aplikacji sklepu
   if (!has('releases', 'bn_id')) db.exec('ALTER TABLE releases ADD COLUMN bn_id INTEGER');
