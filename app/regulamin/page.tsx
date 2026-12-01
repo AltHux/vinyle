@@ -49,7 +49,7 @@ export default function Page() {
           Operator świadczy w Serwisie usługi:
           <ul>
             <li>przeglądania katalogu płyt winylowych, wykonawców, wydań i gatunków (bez konta),</li>
-            <li>konta użytkownika z profilem, zdjęciem i opisem,</li>
+            <li>konta użytkownika z profilem, zdjęciem i opisem (publicznym albo prywatnym) oraz obserwowania innych kolekcjonerów,</li>
             <li>półki kolekcjonera: oznaczania płyt jako posiadane, chciane lub przesłuchane, ocen i opinii,</li>
             <li>dodawania płyt i wydań do wspólnego katalogu oraz komentarzy pod płytami,</li>
             <li>wyceny kolekcji na podstawie ofert sklepów w Serwisie i cen z serwisu Discogs,</li>
@@ -71,7 +71,11 @@ export default function Page() {
         <li>Konto może założyć osoba, która ukończyła {MIN_AGE} lat. Przy rejestracji podajesz nazwę użytkownika, adres e-mail, datę urodzenia (wyłącznie do sprawdzenia wieku, nie jest pokazywana innym) i hasło.</li>
         <li>Konto zaczyna działać po kliknięciu linku potwierdzającego wysłanego na podany adres e-mail.</li>
         <li>Jedna osoba zakłada jedno konto. Nie udostępniasz hasła innym i dbasz o jego poufność. Jeśli podejrzewasz, że ktoś zna Twoje hasło, zmień je w profilu i napisz do nas.</li>
-        <li>Nazwa użytkownika, zdjęcie profilowe, opis, półka, oceny, opinie i komentarze są widoczne publicznie na Twoim profilu i przy płytach.</li>
+        <li>
+          Nazwa użytkownika, zdjęcie profilowe, opinie i komentarze są widoczne publicznie przy płytach. Opis, półka, oceny oraz lista obserwujących
+          i obserwowanych są widoczne na Twoim profilu, chyba że ustawisz go jako prywatny.
+        </li>
+        <li>Możesz obserwować publiczne profile innych użytkowników i widzieć nowości z ich półek. Obserwowanie można w każdej chwili zakończyć.</li>
         <li>Nazwa użytkownika nie może wprowadzać w błąd (np. podszywać się pod inną osobę, sklep lub Operatora) ani być obraźliwa.</li>
       </ol>
 

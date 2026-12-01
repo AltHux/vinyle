@@ -102,6 +102,8 @@ function migrate(db: Database.Database) {
     ['birth_date', 'TEXT'],
     ['avatar', 'TEXT'],
     ['bio', 'TEXT'],
+    // Profil publiczny (półka, opinie, obserwowanie) albo prywatny; domyślnie publiczny, zmiana w /profil
+    ['profile_public', 'INTEGER NOT NULL DEFAULT 1'],
   ] as const) {
     if (!has('users', col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   }
@@ -144,6 +146,16 @@ function migrate(db: Database.Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_comments_album ON comments(album_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id, created_at);
+    -- Obserwowanie innych kolekcjonerów (feed nowości z ich półek i komentarzy)
+    CREATE TABLE IF NOT EXISTS follows (
+      follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (follower_id, followee_id),
+      CHECK (follower_id != followee_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+    CREATE INDEX IF NOT EXISTS idx_shelf_user_updated ON shelf(user_id, updated_at);
     -- Sklepy płytowe: konto sklepu przypięte do konta użytkownika (jeden sklep na osobę), widoczne po weryfikacji przez admina
     CREATE TABLE IF NOT EXISTS shops (
       id INTEGER PRIMARY KEY,

@@ -9,7 +9,7 @@ export function mailConfigured() {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-export async function sendMail({ to, subject, text, html }: { to: string; subject: string; text: string; html: string }) {
+export async function sendMail({ to, subject, text, html, headers }: { to: string; subject: string; text: string; html: string; headers?: Record<string, string> }) {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
     console.log(`[mail] RESEND_API_KEY nie ustawiony, mail niewysłany.\nDo: ${to}\nTemat: ${subject}\n${text}`);
@@ -18,7 +18,7 @@ export async function sendMail({ to, subject, text, html }: { to: string; subjec
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.MAIL_FROM ?? 'Vinyle <onboarding@resend.dev>', to: [to], subject, text, html }),
+    body: JSON.stringify({ from: process.env.MAIL_FROM ?? 'Vinyle <onboarding@resend.dev>', to: [to], subject, text, html, headers }),
   });
   if (!res.ok) {
     console.error(`[mail] Resend ${res.status}: ${await res.text()}`);
@@ -63,7 +63,7 @@ ${button ? `<p><a href="${esc(button.url)}" style="display:inline-block;backgrou
 }
 
 /** Wysyłka, która nie przerywa akcji, gdy mail nie wyjdzie (błąd trafia do logów). */
-export async function trySendMail(m: { to: string | null | undefined; subject: string; text: string; html: string }) {
+export async function trySendMail(m: { to: string | null | undefined; subject: string; text: string; html: string; headers?: Record<string, string> }) {
   if (!m.to) return;
   try {
     await sendMail({ ...m, to: m.to });

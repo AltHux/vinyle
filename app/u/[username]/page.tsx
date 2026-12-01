@@ -6,6 +6,9 @@ import { AlbumGrid } from '@/components/AlbumGrid';
 import { Avatar } from '@/components/Avatar';
 import { valuation } from '@/lib/valuation';
 import { zl } from '@/lib/shops';
+import { followCounts, isFollowing, profileByName } from '@/lib/social';
+import { plural } from '@/lib/plural';
+import { toggleFollow } from '@/app/actions';
 
 type Row = AlbumCard & { status: Status | null; my_rating: number | null; pressings: string | null };
 
@@ -17,7 +20,12 @@ const TABS = [
 ] as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
-  return { title: `Półka: ${decodeURIComponent((await params).username)}` };
+  const owner = profileByName(decodeURIComponent((await params).username));
+  return {
+    title: `Półka: ${owner?.username ?? decodeURIComponent((await params).username)}`,
+    // Prywatnych profili nie pokazujemy w wyszukiwarkach
+    ...(owner && !owner.profile_public ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function UserShelf({
@@ -28,12 +36,39 @@ export default async function UserShelf({
   searchParams: Promise<{ p?: string }>;
 }) {
   const username = decodeURIComponent((await params).username);
-  const owner = db.prepare('SELECT id, username, created_at, avatar, bio FROM users WHERE username = ?').get(username) as
-    | { id: number; username: string; created_at: string; avatar: string | null; bio: string | null }
-    | undefined;
+  const owner = profileByName(username);
   if (!owner) notFound();
   const me = await currentUser();
   const isMe = me?.id === owner.id;
+  const counts2 = followCounts(owner.id, isMe);
+  const following = me && !isMe ? isFollowing(me.id, owner.id) : false;
+
+  // Prywatny profil: inni widzą tylko nazwę i zdjęcie (te i tak są widoczne przy opiniach i komentarzach)
+  if (!owner.profile_public && !isMe) {
+    return (
+      <>
+        <div className="profile-head user-head">
+          <Avatar username={owner.username} avatar={owner.avatar} size={88} />
+          <div>
+            <h1 style={{ margin: 0 }}>{owner.username}</h1>
+            <p className="muted" style={{ margin: '4px 0' }}>
+              <span className="tag tag-private">Profil prywatny</span>
+            </p>
+          </div>
+        </div>
+        <p className="muted">
+          {owner.username} nie udostępnia swojej półki ani obserwowanych. Opinie i komentarze tej osoby znajdziesz pod płytami w katalogu.
+        </p>
+        {following && (
+          <form action={toggleFollow}>
+            <input type="hidden" name="username" value={owner.username} />
+            <input type="hidden" name="action" value="unfollow" />
+            <button className="btn btn-ghost btn-small">Przestań obserwować</button>
+          </form>
+        )}
+      </>
+    );
+  }
   const { p = 'mam' } = await searchParams;
   const tab = TABS.some(([k]) => k === p) ? p : 'mam';
 
@@ -70,6 +105,30 @@ export default async function UserShelf({
             {isMe && <> · <Link href="/profil" style={{ color: 'var(--accent)' }}>edytuj profil</Link></>}
           </p>
           {owner.bio && <p className="bio">{owner.bio}</p>}
+          <div className="follow-row">
+            <Link href={`/u/${owner.username}/obserwujacy`}>
+              <b>{counts2.followers}</b> {plural(counts2.followers, 'obserwujący', 'obserwujących', 'obserwujących')}
+            </Link>
+            <Link href={`/u/${owner.username}/obserwowani`}>
+              <b>{counts2.following}</b> {plural(counts2.following, 'obserwowany', 'obserwowanych', 'obserwowanych')}
+            </Link>
+            {isMe && !owner.profile_public && (
+              <span className="tag tag-private" title="Inni widzą tylko Twoją nazwę i zdjęcie">Profil prywatny · tylko Ty to widzisz</span>
+            )}
+            {!isMe && (
+              me ? (
+                <form action={toggleFollow}>
+                  <input type="hidden" name="username" value={owner.username} />
+                  <input type="hidden" name="action" value={following ? 'unfollow' : 'follow'} />
+                  <button className={following ? 'btn btn-ghost btn-small' : 'btn btn-small'} title={following ? 'Kliknij, żeby przestać obserwować' : undefined}>
+                    {following ? 'Obserwujesz ✓' : 'Obserwuj'}
+                  </button>
+                </form>
+              ) : (
+                <Link href={`/logowanie?next=${encodeURIComponent(`/u/${owner.username}`)}`} className="btn btn-small">Obserwuj</Link>
+              )
+            )}
+          </div>
         </div>
       </div>
       {isMe && counts.mam > 0 && (() => {
