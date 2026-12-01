@@ -60,9 +60,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ h
           </>
         )}
       </section>
-      {orders > 0 && (
-        <p className="small"><Link href="/zamowienia" style={{ color: 'var(--accent)' }}>Moje zamówienia ({orders})</Link></p>
-      )}
+      <p className="small">
+        <Link href="/lista-zyczen" style={{ color: 'var(--accent)' }}>Lista życzeń i alerty cenowe</Link>
+        {orders > 0 && <> · <Link href="/zamowienia" style={{ color: 'var(--accent)' }}>Moje zamówienia ({orders})</Link></>}
+      </p>
 
       <section className="panel">
         <h3>Zdjęcie profilowe</h3>
