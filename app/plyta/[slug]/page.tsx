@@ -13,6 +13,7 @@ import { addItem } from '@/app/shop-actions';
 import { CartButton } from '@/components/CartButton';
 import { ItemFields, releaseLabel } from '@/components/ItemFields';
 import { CONDITION_SHORT, CONDITIONS, shopOf, zl, type Condition } from '@/lib/shops';
+import { abs, JsonLd, labelName, labelSlug, metaText } from '@/lib/seo';
 
 type Album = {
   id: number; title: string; slug: string; year: number | null; description: string | null; cover_url: string | null;
@@ -31,7 +32,31 @@ function getAlbum(slug: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const a = getAlbum((await params).slug);
-  return { title: a ? `${a.artist} – ${a.title}` : 'Nie znaleziono' };
+  if (!a) return { title: 'Nie znaleziono' };
+  const labels = [
+    ...new Set(
+      (db.prepare("SELECT label FROM releases WHERE album_id = ? AND label IS NOT NULL AND TRIM(label) <> ''").all(a.id) as { label: string }[])
+        .map((r) => labelName(r.label)),
+    ),
+  ];
+  const description = metaText(
+    `${a.artist} – ${a.title}${a.year ? ` (${a.year})` : ''} na winylu` +
+      (labels.length ? `, wydania: ${labels.slice(0, 3).join(', ')}` : '') +
+      '. ' + (a.description ?? 'Lista utworów, wydania z numerami katalogowymi, oceny i ceny w sklepach.'),
+  );
+  const title = `${a.artist} – ${a.title}${a.year ? ` (${a.year})` : ''} – winyl`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/plyta/${a.slug}` },
+    openGraph: {
+      title: `${a.artist} – ${a.title}`,
+      description,
+      url: `/plyta/${a.slug}`,
+      type: 'music.album',
+      ...(a.cover_url ? { images: [a.cover_url] } : {}),
+    },
+  };
 }
 
 export default async function AlbumPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -118,8 +143,35 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
     ['--backdrop' as string]: album.cover_url ? `url(${JSON.stringify(album.cover_url)})` : undefined,
   };
 
+  const albumLd = {
+    '@context': 'https://schema.org',
+    '@type': 'MusicAlbum',
+    name: album.title,
+    url: abs(`/plyta/${album.slug}`),
+    byArtist: { '@type': 'MusicGroup', name: album.artist, url: abs(`/artysta/${album.artist_slug}`) },
+    ...(album.year ? { datePublished: String(album.year) } : {}),
+    ...(album.cover_url ? { image: album.cover_url } : {}),
+    ...(album.description ? { description: album.description } : {}),
+    ...(genres.length ? { genre: genres.map((g) => g.name) } : {}),
+    ...(tracks.length
+      ? { numTracks: tracks.length, track: tracks.map((t, i) => ({ '@type': 'MusicRecording', name: t.title, position: i + 1 })) }
+      : {}),
+    ...(stats.avg != null && stats.ratings > 0
+      ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: stats.avg, ratingCount: stats.ratings, bestRating: 10, worstRating: 1 } }
+      : {}),
+    albumRelease: releases.map((r) => ({
+      '@type': 'MusicRelease',
+      name: album.title,
+      musicReleaseFormat: 'https://schema.org/VinylFormat',
+      ...(r.label ? { recordLabel: { '@type': 'Organization', name: labelName(r.label), url: abs(`/wytwornia/${labelSlug(r.label)}`) } } : {}),
+      ...(r.catalog_no ? { catalogNumber: r.catalog_no } : {}),
+      ...(r.year ? { datePublished: String(r.year) } : {}),
+    })),
+  };
+
   return (
     <>
+      <JsonLd data={albumLd} />
       <header className="album-hero" style={heroStyle}>
         <div>
           <Cover title={album.title} artist={album.artist} url={album.cover_url} size="lg" />
@@ -280,7 +332,9 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
                     <tr key={r.id}>
                       <td>{r.year ?? '—'}</td>
                       <td>
-                        {r.label ?? '—'}
+                        {r.label && labelSlug(r.label) !== 'x' ? (
+                          <Link href={`/wytwornia/${labelSlug(r.label)}`}>{labelName(r.label)}</Link>
+                        ) : (r.label ?? '—')}
                         {r.notes && <div className="muted small">{r.notes}</div>}
                       </td>
                       <td className="catno">{r.catalog_no ?? '—'}</td>
