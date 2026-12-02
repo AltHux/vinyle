@@ -291,6 +291,10 @@ function migrate(db: Database.Database) {
   if (!has('albums', 'mb_release_group')) db.exec('ALTER TABLE albums ADD COLUMN mb_release_group TEXT');
   if (!has('albums', 'cover_checked_at')) db.exec('ALTER TABLE albums ADD COLUMN cover_checked_at TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_albums_cover_checked ON albums(cover_checked_at)');
+  // Wydania połączone z MusicBrainz: okładka konkretnego wydania z CAA i opis wydania (np. „red vinyl”)
+  if (!has('albums', 'releases_checked_at')) db.exec('ALTER TABLE albums ADD COLUMN releases_checked_at TEXT');
+  if (!has('releases', 'mb_release')) db.exec('ALTER TABLE releases ADD COLUMN mb_release TEXT');
+  if (!has('releases', 'mb_note')) db.exec('ALTER TABLE releases ADD COLUMN mb_note TEXT');
 }
 
 /** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */

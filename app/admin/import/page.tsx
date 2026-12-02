@@ -58,6 +58,11 @@ export default async function ImportPage() {
         <p>
           Sprawdzone: <b>{covers.done}</b> z {covers.total} · z okładką z CAA: <b>{covers.caa}</b>
           {covers.discogs > 0 && <> · jeszcze z Discogs (ukryte): {covers.discogs}</>}
+          <br />
+          <span className="small muted">
+            Okładki konkretnych wydań: {covers.releaseCovers}
+            {covers.releasesLeft > 0 && <> · płyt z niesprawdzonymi wydaniami: {covers.releasesLeft}</>}
+          </span>
         </p>
         {covers.running ? (
           <form action={stopCoverCheck}>
@@ -65,9 +70,9 @@ export default async function ImportPage() {
             <button className="btn btn-small btn-ghost">Zatrzymaj</button>
           </form>
         ) : (
-          covers.done < covers.total && (
+          (covers.done < covers.total || covers.releasesLeft > 0) && (
             <form action={startCoverCheck}>
-              <button className="btn btn-small">Sprawdź pozostałe ({covers.total - covers.done})</button>
+              <button className="btn btn-small">Sprawdź pozostałe ({Math.max(covers.total - covers.done, covers.releasesLeft)})</button>
             </form>
           )
         )}
