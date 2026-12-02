@@ -1,4 +1,5 @@
 import { isCaaImage, shownCover } from '@/lib/cover-url';
+import { editionTags } from '@/lib/editions';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { COMMENT_MAX, db, STATUS_LABEL, type Status } from '@/lib/db';
@@ -24,6 +25,7 @@ type Album = {
 type Release = {
   id: number; label: string | null; catalog_no: string | null; country: string | null; year: number | null;
   format: string | null; vinyl_color: string | null; notes: string | null; cover_url: string | null; owners: number;
+  mb_release: string | null; mb_note: string | null;
 };
 
 function getAlbum(slug: string) {
@@ -61,8 +63,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function AlbumPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AlbumPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ wydania?: string }>;
+}) {
   const album = getAlbum((await params).slug);
+  const onlyCollector = (await searchParams).wydania === 'kolekcjonerskie';
   if (!album) notFound();
   const user = await currentUser();
 
@@ -78,6 +87,9 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
        FROM releases r WHERE r.album_id = ? ORDER BY r.year IS NULL, r.year, r.id`,
     )
     .all(album.id) as Release[];
+  const tagsById = new Map(releases.map((r) => [r.id, editionTags(r)]));
+  const collectorCount = releases.filter((r) => tagsById.get(r.id)!.length > 0).length;
+  const shownReleases = onlyCollector ? releases.filter((r) => tagsById.get(r.id)!.length > 0) : releases;
   const stats = db
     .prepare(
       `SELECT ROUND(AVG(rating), 1) avg, COUNT(rating) ratings,
@@ -174,6 +186,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       ...(r.label ? { recordLabel: { '@type': 'Organization', name: labelName(r.label), url: abs(`/wytwornia/${labelSlug(r.label)}`) } } : {}),
       ...(r.catalog_no ? { catalogNumber: r.catalog_no } : {}),
       ...(r.year ? { datePublished: String(r.year) } : {}),
+      ...(shownCover(r.cover_url) ? { image: shownCover(r.cover_url)! } : {}),
     })),
   };
 
@@ -304,6 +317,9 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
             <div><dt>Chcą kupić</dt><dd>{stats.chce ?? 0}</dd></div>
             <div><dt>Słuchali</dt><dd>{stats.sluchalem ?? 0}</dd></div>
             <div><dt>Wydania</dt><dd>{releases.length}</dd></div>
+            {collectorCount > 0 && (
+              <div><dt>Kolekcjonerskie</dt><dd><a href="?wydania=kolekcjonerskie#wydania">{collectorCount}</a></dd></div>
+            )}
             <div><dt>Komentarze</dt><dd><a href="#komentarze">{comments.length}</a></dd></div>
           </dl>
           {album.description && <p className="description">{album.description}</p>}
@@ -356,27 +372,68 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
           )}
 
           <h2 id="wydania">Wydania</h2>
+          {collectorCount > 0 && (
+            <div className="chips" style={{ marginBottom: 12 }}>
+              <Link href={`/plyta/${album.slug}#wydania`} className={`chip ${onlyCollector ? '' : 'active'}`} scroll={false}>
+                Wszystkie <span className="muted">{releases.length}</span>
+              </Link>
+              <Link href={`/plyta/${album.slug}?wydania=kolekcjonerskie#wydania`} className={`chip ${onlyCollector ? 'active' : ''}`} scroll={false}>
+                Kolekcjonerskie <span className="muted">{collectorCount}</span>
+              </Link>
+            </div>
+          )}
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Rok</th><th>Wytwórnia</th><th>Nr kat.</th><th>Kraj</th><th>Format</th><th>Winyl</th><th></th></tr>
+                <tr><th></th><th>Rok</th><th>Wytwórnia</th><th>Nr kat.</th><th>Kraj</th><th>Format</th><th>Winyl</th><th></th></tr>
               </thead>
               <tbody>
-                {releases.map((r) => {
+                {shownReleases.map((r) => {
                   const st = myReleases.get(r.id);
+                  const rCover = shownCover(r.cover_url);
+                  const tags = tagsById.get(r.id)!;
                   return (
-                    <tr key={r.id}>
+                    <tr key={r.id} className={tags.length ? 'release-collector' : undefined}>
+                      <td className="release-cover">
+                        {rCover && (
+                          <a href={rCover.replace(/-500(\.jpg)?$/, '-1200$1')} target="_blank" rel="noopener" title="Okładka tego wydania (Cover Art Archive)">
+                            <img src={rCover} alt={`Okładka wydania ${r.catalog_no ?? ''}`.trim()} loading="lazy" width={44} height={44} />
+                          </a>
+                        )}
+                      </td>
                       <td>{r.year ?? '—'}</td>
                       <td>
                         {r.label && labelSlug(r.label) !== 'x' ? (
                           <Link href={`/wytwornia/${labelSlug(r.label)}`}>{labelName(r.label)}</Link>
                         ) : (r.label ?? '—')}
                         {r.notes && <div className="muted small">{r.notes}</div>}
+                        {r.mb_note && r.mb_note !== r.notes && <div className="muted small">{r.mb_note}</div>}
+                        {tags.length > 0 && (
+                          <span className="edition-tags edition-tags-inline">
+                            {tags.map((t) => (
+                              <span key={t.key + t.label} className={`edition-tag edition-${t.key}`}>
+                                {t.color && <i style={{ background: t.color }} />}
+                                {t.label}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </td>
                       <td className="catno">{r.catalog_no ?? '—'}</td>
                       <td>{r.country ?? '—'}</td>
                       <td>{r.format ?? '—'}</td>
-                      <td>{r.vinyl_color ?? '—'}</td>
+                      <td>
+                        {tags.length > 0 ? (
+                          <span className="edition-tags">
+                            {tags.map((t) => (
+                              <span key={t.key + t.label} className={`edition-tag edition-${t.key}`}>
+                                {t.color && <i style={{ background: t.color }} />}
+                                {t.label}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (r.vinyl_color ?? '—')}
+                      </td>
                       <td className="actions">
                         {user ? (
                           <>
@@ -400,7 +457,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
                   );
                 })}
                 {releases.length === 0 && (
-                  <tr><td colSpan={7} className="muted">Brak wydań. Dodaj pierwsze poniżej.</td></tr>
+                  <tr><td colSpan={8} className="muted">Brak wydań. Dodaj pierwsze poniżej.</td></tr>
                 )}
               </tbody>
             </table>

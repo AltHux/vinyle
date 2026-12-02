@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, DB_PATH } from './db';
 import { isDiscogsImage } from './cover-url';
+import { vinylColorFrom } from './editions';
 
 // Okładki z Cover Art Archive (MusicBrainz + Internet Archive), które zastępują okładki z Discogs.
 // Album łączymy z grupą wydań MusicBrainz najpierw po linku do mastera Discogs (MusicBrainz trzyma takie linki),
@@ -88,7 +89,60 @@ export async function checkAlbumCover(a: AlbumRow) {
   const keep = a.cover_url && !isDiscogsImage(a.cover_url) ? a.cover_url : null;
   const cover = keep ?? caa;
   db.prepare('UPDATE albums SET mb_release_group = ?, cover_url = ?, cover_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(rg, cover, a.id);
+  await checkAlbumReleases(a.id, rg);
   return { rg, caa };
+}
+
+type MbRelease = {
+  id: string;
+  disambiguation?: string;
+  barcode?: string | null;
+  'cover-art-archive'?: { front?: boolean };
+  relations?: { url?: { resource?: string } }[];
+};
+
+/**
+ * Łączy wydania albumu z wydaniami w MusicBrainz (po linku do wydania Discogs) i zapisuje okładkę
+ * konkretnego wydania z CAA, opis wydania (np. „red vinyl”, „limited edition”) i kod kreskowy.
+ * Jedno zapytanie na 100 wydań grupy; przy dużych grupach najwyżej 3 strony.
+ */
+export async function checkAlbumReleases(albumId: number, rg: string | null) {
+  const ours = db.prepare('SELECT id, discogs_release_id, cover_url FROM releases WHERE album_id = ? AND discogs_release_id IS NOT NULL').all(albumId) as {
+    id: number; discogs_release_id: number; cover_url: string | null;
+  }[];
+  if (rg && ours.length) {
+    const byDiscogs = new Map<number, MbRelease>();
+    for (let offset = 0; offset < 300; offset += 100) {
+      const page = await getJson<{ releases?: MbRelease[]; 'release-count'?: number }>(
+        `${MB}/release?release-group=${rg}&inc=url-rels&limit=100&offset=${offset}&fmt=json`,
+      );
+      for (const r of page?.releases ?? []) {
+        for (const rel of r.relations ?? []) {
+          const m = rel.url?.resource?.match(/discogs\.com\/release\/(\d+)/);
+          if (m) byDiscogs.set(Number(m[1]), r);
+        }
+      }
+      if (!page || offset + 100 >= (page['release-count'] ?? 0)) break;
+    }
+    const upd = db.prepare(
+      `UPDATE releases SET mb_release = ?, mb_note = ?, cover_url = ?, barcode = COALESCE(barcode, ?),
+         vinyl_color = COALESCE(vinyl_color, ?) WHERE id = ?`,
+    );
+    db.transaction(() => {
+      for (const r of ours) {
+        const mb = byDiscogs.get(r.discogs_release_id);
+        const keep = r.cover_url && !isDiscogsImage(r.cover_url) ? r.cover_url : null;
+        if (!mb) {
+          if (r.cover_url !== keep) db.prepare('UPDATE releases SET cover_url = ? WHERE id = ?').run(keep, r.id);
+          continue;
+        }
+        const front = mb['cover-art-archive']?.front ? `https://coverartarchive.org/release/${mb.id}/front-500` : null;
+        const barcode = mb.barcode && /^\d{8,14}$/.test(mb.barcode) ? mb.barcode : null;
+        upd.run(mb.id, mb.disambiguation || null, keep ?? front, barcode, vinylColorFrom(mb.disambiguation), r.id);
+      }
+    })();
+  }
+  db.prepare('UPDATE albums SET releases_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(albumId);
 }
 
 // ---------- Sprawdzanie całego katalogu w tle ----------
@@ -104,11 +158,16 @@ export function coverWorkerStatus() {
       `SELECT COUNT(*) total,
          SUM(cover_checked_at IS NOT NULL) checked,
          SUM(cover_url LIKE 'https://coverartarchive.org/%') caa,
-         SUM(cover_url LIKE '%discogs.com/%') discogs
+         SUM(cover_url LIKE '%discogs.com/%') discogs,
+         SUM(releases_checked_at IS NULL) releasesLeft,
+         (SELECT COUNT(*) FROM releases WHERE cover_url LIKE 'https://coverartarchive.org/%') releaseCovers
        FROM albums`,
     )
-    .get() as { total: number; checked: number | null; caa: number | null; discogs: number | null };
-  return { ...state(), total: counts.total, done: counts.checked ?? 0, caa: counts.caa ?? 0, discogs: counts.discogs ?? 0 };
+    .get() as { total: number; checked: number | null; caa: number | null; discogs: number | null; releasesLeft: number | null; releaseCovers: number };
+  return {
+    ...state(), total: counts.total, done: counts.checked ?? 0, caa: counts.caa ?? 0, discogs: counts.discogs ?? 0,
+    releasesLeft: counts.releasesLeft ?? 0, releaseCovers: counts.releaseCovers,
+  };
 }
 
 export function stopCoverWorker() {
@@ -126,6 +185,10 @@ export function startCoverWorker() {
      -- najpierw płyty, które ludzie mają na półkach albo w sklepach
      ORDER BY (SELECT COUNT(*) FROM shelf s WHERE s.album_id = a.id) DESC, a.id LIMIT 50`,
   );
+  // Albumy sprawdzone wcześniej (przed okładkami wydań): dociągamy już tylko wydania
+  const nextReleases = db.prepare(
+    `SELECT id, mb_release_group FROM albums WHERE cover_checked_at IS NOT NULL AND releases_checked_at IS NULL ORDER BY id LIMIT 50`,
+  );
   void (async () => {
     let failures = 0;
     // Albumy, przy których był błąd, pomijamy do końca tego przebiegu (zostają niesprawdzone na następny)
@@ -134,16 +197,22 @@ export function startCoverWorker() {
       for (;;) {
         if (s.stop) break;
         const a = (next.all() as AlbumRow[]).find((r) => !failed.has(r.id));
-        if (!a) break;
+        const b = a ? undefined : (nextReleases.all() as { id: number; mb_release_group: string | null }[]).find((r) => !failed.has(r.id));
+        if (!a && !b) break;
+        const id = (a ?? b)!.id;
         try {
-          const { caa } = await checkAlbumCover(a);
-          s.checked++;
-          if (caa) s.found++;
+          if (a) {
+            const { caa } = await checkAlbumCover(a);
+            s.checked++;
+            if (caa) s.found++;
+          } else {
+            await checkAlbumReleases(b!.id, b!.mb_release_group);
+          }
           failures = 0;
         } catch (e) {
           s.errors++;
-          s.lastError = `${a.artist} – ${a.title}: ${(e as Error).message}`;
-          failed.add(a.id);
+          s.lastError = `${a ? `${a.artist} – ${a.title}` : `album ${id}`}: ${(e as Error).message}`;
+          failed.add(id);
           // Przy awarii MusicBrainz nie oznaczamy albumu jako sprawdzonego; po kilku błędach z rzędu przerwa
           if (++failures >= 5) break;
           await sleep(30_000);
