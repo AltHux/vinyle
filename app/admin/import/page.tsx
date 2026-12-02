@@ -51,8 +51,8 @@ export default async function ImportPage() {
         <h3>Okładki z Cover Art Archive</h3>
         <p className="small muted" style={{ marginTop: 0 }}>
           Okładek z Discogs nie pokazujemy (regulamin API). Zamiast nich bierzemy okładki z Cover Art Archive (MusicBrainz):
-          jedna płyta to 2–3 zapytania, ok. 1 na sekundę. Płyty bez okładki w CAA dostają generowaną. Nowe płyty z importów
-          sprawdzają się same.
+          jedna płyta to 2–3 zapytania, ok. 1 na sekundę. Płyty bez okładki w CAA dostają generowaną. Sprawdzanie rusza samo po starcie serwera
+          i po każdym imporcie.
         </p>
         <p>
           Sprawdzone: <b>{covers.done}</b> z {covers.total} · z okładką z CAA: <b>{covers.caa}</b>
