@@ -1,4 +1,5 @@
 import { db, slugify, uniqueSlug } from './db';
+import { startCoverWorker } from './coverart';
 
 // Import albumów (masterów) i ich wydań winylowych z Discogs API.
 // Limit API dla zalogowanych to 60 zapytań na minutę, więc import idzie w tle, krok po kroku.
@@ -46,7 +47,6 @@ export type Master = {
   genres?: string[];
   styles?: string[];
   tracklist?: { position?: string; title: string; type_?: string }[];
-  images?: { type: string; uri: string }[];
   notes?: string;
 };
 type Version = {
@@ -129,7 +129,6 @@ export function genreIds(master: Master) {
 
 function saveMaster(master: Master, versions: Version[], userId: number) {
   const artistName = cleanArtist(master.artists?.[0]?.name ?? 'Nieznany wykonawca');
-  const cover = master.images?.find((i) => i.type === 'primary')?.uri ?? master.images?.[0]?.uri ?? null;
   const vinyl = versions.filter((v) => !v.major_formats || v.major_formats.includes('Vinyl'));
 
   return db.transaction(() => {
@@ -140,19 +139,19 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
 
     // Ten sam album mógł trafić do bazy ręcznie lub z danych startowych: dopinamy go zamiast dublować
     let album = db
-      .prepare('SELECT id, cover_url FROM albums WHERE discogs_master_id = ? OR (artist_id = ? AND title = ? COLLATE NOCASE)')
-      .get(master.id, artistId, master.title) as { id: number; cover_url: string | null } | undefined;
+      .prepare('SELECT id FROM albums WHERE discogs_master_id = ? OR (artist_id = ? AND title = ? COLLATE NOCASE)')
+      .get(master.id, artistId, master.title) as { id: number } | undefined;
     let created = false;
     if (album) {
-      db.prepare('UPDATE albums SET discogs_master_id = COALESCE(?, discogs_master_id), cover_url = COALESCE(cover_url, ?), year = COALESCE(year, ?) WHERE id = ?')
-        .run(master.id, cover, master.year || null, album.id);
+      db.prepare('UPDATE albums SET discogs_master_id = COALESCE(?, discogs_master_id), year = COALESCE(year, ?) WHERE id = ?')
+        .run(master.id, master.year || null, album.id);
     } else {
       const id = Number(
-        db.prepare('INSERT INTO albums (title, slug, artist_id, year, cover_url, discogs_master_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(master.title, uniqueSlug('albums', `${artistName} ${master.title}`), artistId, master.year || null, cover, master.id, userId)
+        db.prepare('INSERT INTO albums (title, slug, artist_id, year, discogs_master_id, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(master.title, uniqueSlug('albums', `${artistName} ${master.title}`), artistId, master.year || null, master.id, userId)
           .lastInsertRowid,
       );
-      album = { id, cover_url: cover };
+      album = { id };
       created = true;
     }
 
@@ -284,6 +283,8 @@ export function startImport(params: ImportParams, userId: number) {
       db.prepare("UPDATE import_jobs SET status = 'failed', finished_at = CURRENT_TIMESTAMP WHERE id = ?").run(jobId);
     } finally {
       stopRequested.delete(jobId);
+      // Nowe albumy dostają okładki z Cover Art Archive
+      startCoverWorker();
     }
   })();
   return jobId;
@@ -310,7 +311,6 @@ type FullRelease = {
   genres?: string[];
   styles?: string[];
   tracklist?: Master['tracklist'];
-  images?: Master['images'];
   labels?: { name: string; catno?: string }[];
   formats?: { name: string; descriptions?: string[] }[];
 };
@@ -371,7 +371,6 @@ export async function findByBarcode(code: string, userId: number): Promise<Barco
       genres: full.genres,
       styles: full.styles,
       tracklist: full.tracklist,
-      images: full.images,
     };
     saveMaster(master, [{ ...version, major_formats: undefined }], userId);
     rel = releaseByDiscogs(hit.id);
@@ -396,6 +395,7 @@ export async function findByBarcode(code: string, userId: number): Promise<Barco
       }
     }
   }
+  startCoverWorker();
   if (rel) {
     db.prepare('UPDATE releases SET barcode = COALESCE(barcode, ?) WHERE id = ?').run(code, rel.id);
     return { albumId: rel.album_id, releaseId: rel.id, fromDiscogs: true };

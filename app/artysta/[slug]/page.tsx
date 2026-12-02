@@ -1,3 +1,4 @@
+import { shownCover } from '@/lib/cover-url';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ALBUM_CARD_SQL, db, type AlbumCard } from '@/lib/db';
@@ -21,6 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       (albums.length ? ` (${albums.slice(0, 4).map((a) => a.title + (a.year ? ` ${a.year}` : '')).join(', ')})` : '') +
       '. Dyskografia winylowa, wydania, numery katalogowe, oceny i ceny w sklepach.',
   );
+  const ogCover = albums.map((a) => shownCover(a.cover_url)).find(Boolean);
   return {
     title: `${artist.name} – dyskografia winylowa`,
     description,
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description,
       url: `/artysta/${artist.slug}`,
       type: 'profile',
-      ...(albums.find((a) => a.cover_url) ? { images: [albums.find((a) => a.cover_url)!.cover_url!] } : {}),
+      ...(ogCover ? { images: [ogCover] } : {}),
     },
   };
 }
@@ -69,7 +71,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
             name: a.title,
             url: abs(`/plyta/${a.slug}`),
             ...(a.year ? { datePublished: String(a.year) } : {}),
-            ...(a.cover_url ? { image: a.cover_url } : {}),
+            ...(shownCover(a.cover_url) ? { image: shownCover(a.cover_url)! } : {}),
           })),
         }}
       />

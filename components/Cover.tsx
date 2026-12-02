@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { shownCover } from '@/lib/cover-url';
 
 function hash(s: string) {
   // FNV-1a z końcowym wymieszaniem bitów, żeby kolory rozkładały się równomiernie
@@ -18,7 +19,9 @@ export function coverHues(title: string, artist: string) {
 }
 
 /** Okładka płyty. Bez adresu obrazka rysuje generowaną okładkę z tytułem. */
-export function Cover({ title, artist, url, size = 'md' }: { title: string; artist: string; url?: string | null; size?: 'sm' | 'md' | 'lg' }) {
+export function Cover({ title, artist, url: rawUrl, size = 'md' }: { title: string; artist: string; url?: string | null; size?: 'sm' | 'md' | 'lg' }) {
+  // Okładek z Discogs nie pokazujemy (regulamin API), w ich miejsce generowana
+  const url = shownCover(rawUrl);
   if (url) {
     return (
       <div className={`cover cover-${size}`}>

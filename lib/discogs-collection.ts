@@ -1,5 +1,6 @@
 import { db, uniqueSlug } from './db';
 import { api, cleanArtist, fetchAndSaveMaster, genreIds } from './discogs';
+import { startCoverWorker } from './coverart';
 
 // Import kolekcji i listy życzeń użytkownika z jego publicznego konta Discogs na półkę w Vinyle.
 // Najpierw szybko (100 pozycji na zapytanie) zapisuje płyty na półce, a brakujące albumy dopisuje do katalogu
@@ -71,8 +72,6 @@ function friendlyError(e: unknown, user: string, list: DiscogsList) {
 const isVinyl = (b: BasicInfo) => (b.formats ?? []).some((f) => f.name === 'Vinyl');
 const formatText = (b: BasicInfo) =>
   (b.formats ?? []).flatMap((f) => [f.qty && f.qty !== '1' ? `${f.qty}×${f.name}` : f.name, ...(f.descriptions ?? []), ...(f.text ? [f.text] : [])]).join(', ') || null;
-// Discogs zwraca „spacer.gif”, gdy płyta nie ma zdjęcia
-const coverOf = (b: BasicInfo) => (b.cover_image && !/spacer\.gif/.test(b.cover_image) ? b.cover_image : null);
 
 /** Zapisuje jedną pozycję z listy Discogs w katalogu (jeśli trzeba) i na półce. Zwraca, czy powstał nowy album. */
 function saveItem(item: Item, list: DiscogsList, userId: number): { albumId: number; createdAlbum: boolean } {
@@ -97,12 +96,12 @@ function saveItem(item: Item, list: DiscogsList, userId: number): { albumId: num
         .get(masterId, masterId, artistId, b.title) as { id: number } | undefined;
       if (album) {
         albumId = album.id;
-        db.prepare('UPDATE albums SET discogs_master_id = COALESCE(discogs_master_id, ?), cover_url = COALESCE(cover_url, ?) WHERE id = ?')
-          .run(masterId && !db.prepare('SELECT 1 FROM albums WHERE discogs_master_id = ?').get(masterId) ? masterId : null, coverOf(b), album.id);
+        db.prepare('UPDATE albums SET discogs_master_id = COALESCE(discogs_master_id, ?) WHERE id = ?')
+          .run(masterId && !db.prepare('SELECT 1 FROM albums WHERE discogs_master_id = ?').get(masterId) ? masterId : null, album.id);
       } else {
         albumId = Number(
-          db.prepare('INSERT INTO albums (title, slug, artist_id, year, cover_url, discogs_master_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            .run(b.title, uniqueSlug('albums', `${artistName} ${b.title}`), artistId, b.year || null, coverOf(b), masterId, userId)
+          db.prepare('INSERT INTO albums (title, slug, artist_id, year, discogs_master_id, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(b.title, uniqueSlug('albums', `${artistName} ${b.title}`), artistId, b.year || null, masterId, userId)
             .lastInsertRowid,
         );
         createdAlbum = true;
@@ -203,8 +202,11 @@ export async function startUserImport(userId: number, discogsUser: string, lists
     const needsTracks = db.prepare(
       'SELECT discogs_master_id AS m FROM albums a WHERE a.id = ? AND discogs_master_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id)',
     );
-    const finish = (status: UserImport['status'], error: string | null = null) =>
+    const finish = (status: UserImport['status'], error: string | null = null) => {
       update(id, "status = ?, error = ?, finished_at = CURRENT_TIMESTAMP", status, error);
+      // Nowe albumy dostają okładki z Cover Art Archive
+      startCoverWorker();
+    };
     try {
       for (const list of lists) {
         let page = first.get(list)!;

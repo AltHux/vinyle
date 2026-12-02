@@ -98,7 +98,7 @@ export default function Page() {
           wyświetlanie i zwielokrotnianie w Serwisie w zakresie potrzebnym do jego działania. Licencja trwa, dopóki treść jest w Serwisie.
           Dane płyt dodane do wspólnego katalogu (tytuły, wydania, listy utworów) mogą w nim zostać po usunięciu konta, bez wskazania autora.
         </li>
-        <li>Część danych i okładek w katalogu pochodzi z serwisu Discogs i z katalogu Biblioteki Narodowej. Vinyle korzysta z API Discogs, ale nie jest z Discogs powiązane ani przez nie wspierane.</li>
+        <li>Część danych w katalogu pochodzi z serwisu Discogs i z katalogu Biblioteki Narodowej, a okładki z Cover Art Archive (MusicBrainz i Internet Archive). Vinyle korzysta z API Discogs, ale nie jest z Discogs powiązane ani przez nie wspierane.</li>
       </ol>
 
       <h2 id="zgloszenia">5. Zgłaszanie treści i moderacja</h2>

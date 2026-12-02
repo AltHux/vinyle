@@ -5,7 +5,8 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { DISCOGS_GENRES } from '@/lib/discogs';
 import { ActionForm } from '@/components/ActionForm';
 import { AutoRefresh } from '@/components/AutoRefresh';
-import { startDiscogsImport, stopDiscogsImport } from '@/app/actions';
+import { startCoverCheck, startDiscogsImport, stopCoverCheck, stopDiscogsImport } from '@/app/actions';
+import { coverWorkerStatus } from '@/lib/coverart';
 
 export const metadata = { title: 'Import z Discogs' };
 
@@ -28,13 +29,14 @@ export default async function ImportPage() {
   const jobs = db.prepare('SELECT * FROM import_jobs ORDER BY id DESC LIMIT 10').all() as Job[];
   const running = jobs.some((j) => j.status === 'running');
   const hasToken = Boolean(process.env.DISCOGS_TOKEN);
+  const covers = coverWorkerStatus();
   const counts = db
     .prepare('SELECT (SELECT COUNT(*) FROM albums) albums, (SELECT COUNT(*) FROM albums WHERE discogs_master_id IS NOT NULL) discogs, (SELECT COUNT(*) FROM releases) releases')
     .get() as { albums: number; discogs: number; releases: number };
 
   return (
     <div className="form-page" style={{ maxWidth: 820 }}>
-      {running && <AutoRefresh />}
+      {(running || covers.running) && <AutoRefresh />}
       <h1>Import z Discogs</h1>
       <p><Link href="/admin/import/bn">Import z Biblioteki Narodowej</Link></p>
       <p className="muted">
@@ -44,6 +46,32 @@ export default async function ImportPage() {
       {!hasToken && (
         <p className="error">Brak tokena: dodaj zmienną <b>DISCOGS_TOKEN</b> w ustawieniach serwisu na Render (Environment).</p>
       )}
+
+      <div className="panel">
+        <h3>Okładki z Cover Art Archive</h3>
+        <p className="small muted" style={{ marginTop: 0 }}>
+          Okładek z Discogs nie pokazujemy (regulamin API). Zamiast nich bierzemy okładki z Cover Art Archive (MusicBrainz):
+          jedna płyta to 2–3 zapytania, ok. 1 na sekundę. Płyty bez okładki w CAA dostają generowaną. Nowe płyty z importów
+          sprawdzają się same.
+        </p>
+        <p>
+          Sprawdzone: <b>{covers.done}</b> z {covers.total} · z okładką z CAA: <b>{covers.caa}</b>
+          {covers.discogs > 0 && <> · jeszcze z Discogs (ukryte): {covers.discogs}</>}
+        </p>
+        {covers.running ? (
+          <form action={stopCoverCheck}>
+            <span className="small">Trwa: w tym przebiegu {covers.checked} sprawdzonych, {covers.found} z okładką. </span>
+            <button className="btn btn-small btn-ghost">Zatrzymaj</button>
+          </form>
+        ) : (
+          covers.done < covers.total && (
+            <form action={startCoverCheck}>
+              <button className="btn btn-small">Sprawdź pozostałe ({covers.total - covers.done})</button>
+            </form>
+          )
+        )}
+        {covers.lastError && <p className="small muted">Ostatni błąd ({covers.errors}): {covers.lastError}</p>}
+      </div>
 
       <div className="panel">
         <h3>Według gatunku, stylu lub kraju</h3>

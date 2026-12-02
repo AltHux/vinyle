@@ -90,8 +90,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main className="wrap">{children}</main>
         <footer className="wrap footer">
-          Vinyle · baza płyt winylowych tworzona przez kolekcjonerów. Część danych i okładek pochodzi z{' '}
-          <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>. This application uses Discogs’ API but is not
+          Vinyle · baza płyt winylowych tworzona przez kolekcjonerów. Część danych pochodzi z{' '}
+          <a href="https://www.discogs.com" target="_blank" rel="noopener">Discogs</a>, okładki z{' '}
+          <a href="https://coverartarchive.org" target="_blank" rel="noopener">Cover Art Archive</a>. This application uses Discogs’ API but is not
           affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
           <nav className="footer-links" aria-label="Informacje">
             <Link href="/regulamin">Regulamin</Link>

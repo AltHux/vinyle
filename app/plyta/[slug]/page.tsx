@@ -1,3 +1,4 @@
+import { isCaaImage, shownCover } from '@/lib/cover-url';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { COMMENT_MAX, db, STATUS_LABEL, type Status } from '@/lib/db';
@@ -28,7 +29,7 @@ type Release = {
 function getAlbum(slug: string) {
   return db
     .prepare(`SELECT a.*, ar.name artist, ar.slug artist_slug, ar.country FROM albums a JOIN artists ar ON ar.id = a.artist_id WHERE a.slug = ?`)
-    .get(slug) as (Album & { discogs_master_id: number | null }) | undefined;
+    .get(slug) as (Album & { discogs_master_id: number | null; mb_release_group: string | null }) | undefined;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description,
       url: `/plyta/${a.slug}`,
       type: 'music.album',
-      ...(a.cover_url ? { images: [a.cover_url] } : {}),
+      ...(shownCover(a.cover_url) ? { images: [shownCover(a.cover_url)!] } : {}),
     },
   };
 }
@@ -142,11 +143,12 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       ? (db.prepare('SELECT max_price FROM wish_alerts WHERE user_id = ? AND album_id = ?').get(user.id, album.id) as { max_price: number | null } | undefined)
       : undefined;
 
+  const cover = shownCover(album.cover_url);
   const { hue, hue2 } = coverHues(album.title, album.artist);
   const heroStyle = {
     ['--h1' as string]: hue,
     ['--h2' as string]: hue2,
-    ['--backdrop' as string]: album.cover_url ? `url(${JSON.stringify(album.cover_url)})` : undefined,
+    ['--backdrop' as string]: cover ? `url(${JSON.stringify(cover)})` : undefined,
   };
 
   const albumLd = {
@@ -156,7 +158,7 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
     url: abs(`/plyta/${album.slug}`),
     byArtist: { '@type': 'MusicGroup', name: album.artist, url: abs(`/artysta/${album.artist_slug}`) },
     ...(album.year ? { datePublished: String(album.year) } : {}),
-    ...(album.cover_url ? { image: album.cover_url } : {}),
+    ...(cover ? { image: cover } : {}),
     ...(album.description ? { description: album.description } : {}),
     ...(genres.length ? { genre: genres.map((g) => g.name) } : {}),
     ...(tracks.length
@@ -180,13 +182,19 @@ export default async function AlbumPage({ params }: { params: Promise<{ slug: st
       <JsonLd data={albumLd} />
       <header className="album-hero" style={heroStyle}>
         <div>
-          <Cover title={album.title} artist={album.artist} url={album.cover_url} size="lg" />
-          {user && (!album.cover_url || isAdmin(user)) && (
+          <Cover title={album.title} artist={album.artist} url={cover} size="lg" />
+          {cover && isCaaImage(cover) && album.mb_release_group && (
+            <p className="small muted" style={{ marginTop: 6 }}>
+              Okładka:{' '}
+              <a href={`https://musicbrainz.org/release-group/${album.mb_release_group}`} target="_blank" rel="noopener">Cover Art Archive</a>
+            </p>
+          )}
+          {user && (!cover || isAdmin(user)) && (
             <details style={{ marginTop: 10 }} className="small">
-              <summary>{album.cover_url ? 'Zmień okładkę' : 'Dodaj okładkę'}</summary>
+              <summary>{cover ? 'Zmień okładkę' : 'Dodaj okładkę'}</summary>
               <form action={setCover} style={{ display: 'flex', gap: 8 }}>
                 <input type="hidden" name="album_id" value={album.id} />
-                <input name="cover_url" type="url" placeholder="https://…/okladka.jpg" defaultValue={album.cover_url ?? ''} />
+                <input name="cover_url" type="url" placeholder="https://…/okladka.jpg" defaultValue={cover ?? ''} />
                 <button className="btn btn-small">Zapisz</button>
               </form>
             </details>

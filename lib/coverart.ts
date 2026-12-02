@@ -1,0 +1,155 @@
+import { db } from './db';
+import { isDiscogsImage } from './cover-url';
+
+// Okładki z Cover Art Archive (MusicBrainz + Internet Archive), które zastępują okładki z Discogs.
+// Album łączymy z grupą wydań MusicBrainz najpierw po linku do mastera Discogs (MusicBrainz trzyma takie linki),
+// a gdy go nie ma, przez wyszukiwanie po wykonawcy i tytule (tylko pewne trafienia).
+// MusicBrainz pozwala na 1 zapytanie na sekundę i wymaga opisowego User-Agent, więc całość idzie w tle.
+
+const MB = process.env.MUSICBRAINZ_API ?? 'https://musicbrainz.org/ws/2';
+const CAA = process.env.COVERART_API ?? 'https://coverartarchive.org';
+const DELAY_MS = Number(process.env.MUSICBRAINZ_DELAY_MS ?? 1100);
+const UA = 'VinyleApp/1.0 ( https://mojevinyle.pl )';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Wspólna kolejka dla wszystkich zapytań do MusicBrainz i Cover Art Archive: jedno co DELAY_MS
+const gate = globalThis as unknown as { __mbNextSlot?: number };
+async function slot() {
+  const now = Date.now();
+  const at = Math.max(now, gate.__mbNextSlot ?? 0);
+  gate.__mbNextSlot = at + DELAY_MS;
+  await sleep(at - now);
+}
+
+/** GET z kolejką i ponowieniem przy 503 (przekroczony limit). Zwraca null przy 404. */
+async function getJson<T>(url: string, attempt = 0): Promise<T | null> {
+  await slot();
+  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  if (res.status === 404) return null;
+  if ((res.status === 503 || res.status === 429) && attempt < 3) {
+    await sleep(5000 * (attempt + 1));
+    return getJson(url, attempt + 1);
+  }
+  if (!res.ok) throw new Error(`${new URL(url).hostname} ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+const norm = (s: string) =>
+  s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, 'and').replace(/^the\s+/, '').replace(/[^\p{L}\p{N}]+/gu, '');
+const lucene = (s: string) => s.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+
+type UrlLookup = { relations?: { 'target-type'?: string; release_group?: { id: string } }[] };
+type RgSearch = {
+  'release-groups'?: { id: string; score: number; title: string; 'primary-type'?: string; 'artist-credit'?: { name: string; artist: { name: string } }[] }[];
+};
+
+/** Grupa wydań MusicBrainz (MBID) dla albumu albo null. */
+export async function findReleaseGroup(a: { discogsMasterId: number | null; title: string; artist: string }) {
+  if (a.discogsMasterId) {
+    const res = await getJson<UrlLookup>(
+      `${MB}/url?resource=${encodeURIComponent(`https://www.discogs.com/master/${a.discogsMasterId}`)}&inc=release-group-rels&fmt=json`,
+    );
+    const rg = res?.relations?.find((r) => r.release_group)?.release_group?.id;
+    if (rg) return rg;
+  }
+  const q = `releasegroup:"${lucene(a.title)}" AND artist:"${lucene(a.artist)}"`;
+  const res = await getJson<RgSearch>(`${MB}/release-group?query=${encodeURIComponent(q)}&limit=5&fmt=json`);
+  // Tylko pewne trafienia: ten sam tytuł i ten sam wykonawca (bez wielkości liter, akcentów i interpunkcji)
+  const hit = res?.['release-groups']?.find(
+    (g) =>
+      g.score >= 90 &&
+      norm(g.title) === norm(a.title) &&
+      (g['artist-credit'] ?? []).some((c) => norm(c.name) === norm(a.artist) || norm(c.artist.name) === norm(a.artist)),
+  );
+  return hit?.id ?? null;
+}
+
+type CaaListing = { images?: { front: boolean; image: string; thumbnails?: Record<string, string> }[] };
+
+/** Adres przedniej okładki (500 px) z Cover Art Archive albo null. */
+export async function caaFront(releaseGroup: string) {
+  const res = await getJson<CaaListing>(`${CAA}/release-group/${releaseGroup}`);
+  const front = res?.images?.find((i) => i.front);
+  if (!front) return null;
+  const url = front.thumbnails?.['500'] ?? front.thumbnails?.large ?? front.image;
+  return url.replace(/^http:\/\//, 'https://');
+}
+
+type AlbumRow = { id: number; title: string; artist: string; discogs_master_id: number | null; cover_url: string | null };
+
+/** Sprawdza jeden album i zapisuje wynik: okładka z CAA, a gdy jej nie ma, okładka z Discogs znika (zostaje generowana). */
+export async function checkAlbumCover(a: AlbumRow) {
+  const rg = await findReleaseGroup({ discogsMasterId: a.discogs_master_id, title: a.title, artist: a.artist });
+  const caa = rg ? await caaFront(rg) : null;
+  // Okładkę wpisaną ręcznie (spoza Discogs) zostawiamy; CAA zastępuje tylko brakującą albo tę z Discogs
+  const keep = a.cover_url && !isDiscogsImage(a.cover_url) ? a.cover_url : null;
+  const cover = keep ?? caa;
+  db.prepare('UPDATE albums SET mb_release_group = ?, cover_url = ?, cover_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(rg, cover, a.id);
+  return { rg, caa };
+}
+
+// ---------- Sprawdzanie całego katalogu w tle ----------
+
+type WorkerState = { running: boolean; stop: boolean; checked: number; found: number; errors: number; lastError: string | null; startedAt: string | null };
+const g = globalThis as unknown as { __coverWorker?: WorkerState };
+const state = (): WorkerState =>
+  (g.__coverWorker ??= { running: false, stop: false, checked: 0, found: 0, errors: 0, lastError: null, startedAt: null });
+
+export function coverWorkerStatus() {
+  const counts = db
+    .prepare(
+      `SELECT COUNT(*) total,
+         SUM(cover_checked_at IS NOT NULL) checked,
+         SUM(cover_url LIKE 'https://coverartarchive.org/%') caa,
+         SUM(cover_url LIKE '%discogs.com/%') discogs
+       FROM albums`,
+    )
+    .get() as { total: number; checked: number | null; caa: number | null; discogs: number | null };
+  return { ...state(), total: counts.total, done: counts.checked ?? 0, caa: counts.caa ?? 0, discogs: counts.discogs ?? 0 };
+}
+
+export function stopCoverWorker() {
+  if (state().running) state().stop = true;
+}
+
+/** Uruchamia sprawdzanie niesprawdzonych albumów (nic nie robi, gdy już trwa). Nowe płyty z importów też tu trafiają. */
+export function startCoverWorker() {
+  const s = state();
+  if (s.running) return;
+  Object.assign(s, { running: true, stop: false, checked: 0, found: 0, errors: 0, lastError: null, startedAt: new Date().toISOString() });
+  const next = db.prepare(
+    `SELECT a.id, a.title, ar.name artist, a.discogs_master_id, a.cover_url FROM albums a JOIN artists ar ON ar.id = a.artist_id
+     WHERE a.cover_checked_at IS NULL
+     -- najpierw płyty, które ludzie mają na półkach albo w sklepach
+     ORDER BY (SELECT COUNT(*) FROM shelf s WHERE s.album_id = a.id) DESC, a.id LIMIT 50`,
+  );
+  void (async () => {
+    let failures = 0;
+    // Albumy, przy których był błąd, pomijamy do końca tego przebiegu (zostają niesprawdzone na następny)
+    const failed = new Set<number>();
+    try {
+      for (;;) {
+        if (s.stop) break;
+        const a = (next.all() as AlbumRow[]).find((r) => !failed.has(r.id));
+        if (!a) break;
+        try {
+          const { caa } = await checkAlbumCover(a);
+          s.checked++;
+          if (caa) s.found++;
+          failures = 0;
+        } catch (e) {
+          s.errors++;
+          s.lastError = `${a.artist} – ${a.title}: ${(e as Error).message}`;
+          failed.add(a.id);
+          // Przy awarii MusicBrainz nie oznaczamy albumu jako sprawdzonego; po kilku błędach z rzędu przerwa
+          if (++failures >= 5) break;
+          await sleep(30_000);
+        }
+      }
+    } finally {
+      s.running = false;
+      s.stop = false;
+    }
+  })();
+}

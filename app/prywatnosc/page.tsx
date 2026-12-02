@@ -111,7 +111,7 @@ export default function Page() {
 
       <h2 id="zewnetrzne">4. Treści z zewnętrznych serwisów</h2>
       <p>
-        Niektóre strony wczytują elementy z innych serwisów, które przy tym poznają Twój adres IP i dane przeglądarki: okładki płyt z serwerów Discogs,
+        Niektóre strony wczytują elementy z innych serwisów, które przy tym poznają Twój adres IP i dane przeglądarki: okładki płyt z Cover Art Archive (serwery Internet Archive),
         mapę Google Maps na stronie sklepu (Google może przy tym zapisać własne pliki cookie, zob.{' '}
         <a href="https://policies.google.com/privacy?hl=pl" target="_blank" rel="noreferrer">politykę prywatności Google</a>)
         oraz mapę OpenStreetMap przy sklepach i w formularzu sklepu. Linki „Otwórz w Google Maps” i „Wyznacz trasę” prowadzą do serwisu Google.

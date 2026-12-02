@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shownCover } from '@/lib/cover-url';
 import { COMMENT_MAX, db, uniqueSlug, type Status } from '@/lib/db';
 import { currentUser, endOtherSessions, endSession, isAdmin, requireUser, startSession } from '@/lib/auth';
 import {
@@ -451,7 +452,7 @@ export async function setCover(fd: FormData) {
   if (!albumId || !slug) return;
   const user = await requireUser(`/plyta/${slug}`);
   // Istniejącą okładkę zmienia tylko administrator; inni mogą dodać brakującą
-  const current = (db.prepare('SELECT cover_url FROM albums WHERE id = ?').get(albumId) as { cover_url: string | null }).cover_url;
+  const current = shownCover((db.prepare('SELECT cover_url FROM albums WHERE id = ?').get(albumId) as { cover_url: string | null }).cover_url);
   if (current && !isAdmin(user)) return;
   const url = optStr(fd, 'cover_url');
   if (url && (!/^https?:\/\//.test(url) || url.length > 500)) return;
@@ -504,6 +505,24 @@ export async function stopDiscogsImport(fd: FormData) {
   const { stopImport } = await import('@/lib/discogs');
   const id = optInt(fd, 'job_id');
   if (id) stopImport(id);
+  revalidatePath('/admin/import');
+}
+
+// ---------- Okładki z Cover Art Archive (tylko administratorzy) ----------
+
+export async function startCoverCheck() {
+  const user = await currentUser();
+  if (!isAdmin(user)) return;
+  const { startCoverWorker } = await import('@/lib/coverart');
+  startCoverWorker();
+  revalidatePath('/admin/import');
+}
+
+export async function stopCoverCheck() {
+  const user = await currentUser();
+  if (!isAdmin(user)) return;
+  const { stopCoverWorker } = await import('@/lib/coverart');
+  stopCoverWorker();
   revalidatePath('/admin/import');
 }
 
