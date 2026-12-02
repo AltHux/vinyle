@@ -1,4 +1,6 @@
-import { db } from './db';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, DB_PATH } from './db';
 import { isDiscogsImage } from './cover-url';
 
 // Okładki z Cover Art Archive (MusicBrainz + Internet Archive), które zastępują okładki z Discogs.
@@ -151,5 +153,30 @@ export function startCoverWorker() {
       s.running = false;
       s.stop = false;
     }
+  })();
+}
+
+// ---------- Usuwanie płyt bez okładki ----------
+
+/** Płyty sprawdzone w Cover Art Archive, które nie mają żadnej okładki. */
+export function coverlessCount() {
+  return (db.prepare('SELECT COUNT(*) n FROM albums WHERE cover_checked_at IS NOT NULL AND cover_url IS NULL').get() as { n: number }).n;
+}
+
+/**
+ * Usuwa na stałe sprawdzone płyty bez okładki razem z półkami, opiniami, komentarzami, wydaniami i ofertami
+ * (kaskada w bazie), a potem wykonawców bez żadnej płyty. Wcześniej robi kopię bazy obok pliku bazy.
+ * Działa tylko, gdy cały katalog jest już sprawdzony.
+ */
+export async function deleteCoverlessAlbums() {
+  if (state().running) throw new Error('Sprawdzanie okładek jeszcze trwa. Usuwanie będzie możliwe po jego zakończeniu.');
+  const left = (db.prepare('SELECT COUNT(*) n FROM albums WHERE cover_checked_at IS NULL').get() as { n: number }).n;
+  if (left > 0) throw new Error(`Nie wszystkie płyty są sprawdzone (zostało ${left}). Najpierw dokończ sprawdzanie.`);
+  const backup = path.join(path.dirname(DB_PATH), `vinyle-przed-usunieciem-${new Date().toISOString().slice(0, 10)}.db`);
+  if (!fs.existsSync(backup)) await db.backup(backup);
+  return db.transaction(() => {
+    const albums = db.prepare('DELETE FROM albums WHERE cover_checked_at IS NOT NULL AND cover_url IS NULL').run().changes;
+    const artists = db.prepare('DELETE FROM artists WHERE NOT EXISTS (SELECT 1 FROM albums a WHERE a.artist_id = artists.id)').run().changes;
+    return { albums, artists, backup };
   })();
 }
