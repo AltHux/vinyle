@@ -5,8 +5,8 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { DISCOGS_GENRES } from '@/lib/discogs';
 import { ActionForm } from '@/components/ActionForm';
 import { AutoRefresh } from '@/components/AutoRefresh';
-import { startCoverCheck, startDiscogsImport, stopCoverCheck, stopDiscogsImport } from '@/app/actions';
-import { coverWorkerStatus } from '@/lib/coverart';
+import { deleteCoverless, startCoverCheck, startDiscogsImport, stopCoverCheck, stopDiscogsImport } from '@/app/actions';
+import { coverlessCount, coverWorkerStatus } from '@/lib/coverart';
 
 export const metadata = { title: 'Import z Discogs' };
 
@@ -30,6 +30,7 @@ export default async function ImportPage() {
   const running = jobs.some((j) => j.status === 'running');
   const hasToken = Boolean(process.env.DISCOGS_TOKEN);
   const covers = coverWorkerStatus();
+  const coverless = coverlessCount();
   const counts = db
     .prepare('SELECT (SELECT COUNT(*) FROM albums) albums, (SELECT COUNT(*) FROM albums WHERE discogs_master_id IS NOT NULL) discogs, (SELECT COUNT(*) FROM releases) releases')
     .get() as { albums: number; discogs: number; releases: number };
@@ -71,6 +72,21 @@ export default async function ImportPage() {
           )
         )}
         {covers.lastError && <p className="small muted">Ostatni błąd ({covers.errors}): {covers.lastError}</p>}
+        {!covers.running && covers.done === covers.total && coverless > 0 && (
+          <details style={{ marginTop: 10 }}>
+            <summary>Usuń płyty bez okładki ({coverless})</summary>
+            <p className="small">
+              Usuwa na stałe {coverless} płyt bez okładki razem z ich wydaniami, półkami, opiniami, komentarzami i ofertami sklepów,
+              a potem wykonawców bez żadnej płyty. Przed usunięciem serwer zapisuje kopię bazy na dysku (/data).
+            </p>
+            <ActionForm action={deleteCoverless} submit="Usuń na stałe">
+              <div className="field">
+                <label htmlFor="confirm">Wpisz USUŃ, żeby potwierdzić</label>
+                <input id="confirm" name="confirm" autoComplete="off" />
+              </div>
+            </ActionForm>
+          </details>
+        )}
       </div>
 
       <div className="panel">

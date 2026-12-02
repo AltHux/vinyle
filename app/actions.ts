@@ -526,6 +526,20 @@ export async function stopCoverCheck() {
   revalidatePath('/admin/import');
 }
 
+export async function deleteCoverless(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await currentUser();
+  if (!isAdmin(user)) return { error: 'Tylko dla administratorów.' };
+  if (str(fd, 'confirm').trim().toUpperCase() !== 'USUŃ') return { error: 'Wpisz USUŃ, żeby potwierdzić.' };
+  const { deleteCoverlessAlbums } = await import('@/lib/coverart');
+  try {
+    await deleteCoverlessAlbums();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath('/', 'layout');
+  return undefined;
+}
+
 export async function importBnEdition(_: FormState, fd: FormData): Promise<FormState> {
   const user = await currentUser();
   if (!user || !isAdmin(user)) return { error: 'Brak uprawnień.' };
