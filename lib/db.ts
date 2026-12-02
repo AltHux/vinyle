@@ -287,6 +287,10 @@ function migrate(db: Database.Database) {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_releases_bn ON releases(bn_id)');
   if (!has('releases', 'barcode')) db.exec('ALTER TABLE releases ADD COLUMN barcode TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_releases_barcode ON releases(barcode)');
+  // Okładki z Cover Art Archive (MusicBrainz): grupa wydań z MusicBrainz i data sprawdzenia
+  if (!has('albums', 'mb_release_group')) db.exec('ALTER TABLE albums ADD COLUMN mb_release_group TEXT');
+  if (!has('albums', 'cover_checked_at')) db.exec('ALTER TABLE albums ADD COLUMN cover_checked_at TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_albums_cover_checked ON albums(cover_checked_at)');
 }
 
 /** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */
