@@ -295,6 +295,8 @@ function migrate(db: Database.Database) {
   if (!has('albums', 'releases_checked_at')) db.exec('ALTER TABLE albums ADD COLUMN releases_checked_at TEXT');
   if (!has('releases', 'mb_release')) db.exec('ALTER TABLE releases ADD COLUMN mb_release TEXT');
   if (!has('releases', 'mb_note')) db.exec('ALTER TABLE releases ADD COLUMN mb_note TEXT');
+  // Ile razy sprawdzanie albumu w MusicBrainz skończyło się błędem (po 3 razach album uznajemy za sprawdzony)
+  if (!has('albums', 'cover_attempts')) db.exec('ALTER TABLE albums ADD COLUMN cover_attempts INTEGER NOT NULL DEFAULT 0');
 }
 
 /** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */
