@@ -213,9 +213,15 @@ export function startCoverWorker() {
           s.errors++;
           s.lastError = `${a ? `${a.artist} – ${a.title}` : `album ${id}`}: ${(e as Error).message}`;
           failed.add(id);
-          // Przy awarii MusicBrainz nie oznaczamy albumu jako sprawdzonego; po kilku błędach z rzędu przerwa
-          if (++failures >= 5) break;
-          await sleep(30_000);
+          giveUpAfterAttempts(id, Boolean(a));
+          // Przy awarii MusicBrainz robimy przerwę i próbujemy dalej (zamiast kończyć całe sprawdzanie)
+          if (++failures >= 5) {
+            failures = 0;
+            failed.clear();
+            await sleep(10 * 60_000);
+          } else {
+            await sleep(30_000);
+          }
         }
       }
     } finally {
@@ -223,6 +229,28 @@ export function startCoverWorker() {
       s.stop = false;
     }
   })();
+}
+
+/**
+ * Album, przy którym MusicBrainz trzy razy zwrócił błąd, uznajemy za sprawdzony bez wyniku:
+ * okładka z Discogs znika (zostaje ręczna, jeśli jest), żeby jeden problematyczny album nie blokował końca sprawdzania.
+ */
+function giveUpAfterAttempts(albumId: number, coverPhase: boolean) {
+  const row = db.prepare('UPDATE albums SET cover_attempts = cover_attempts + 1 WHERE id = ? RETURNING cover_attempts, cover_url').get(albumId) as
+    | { cover_attempts: number; cover_url: string | null }
+    | undefined;
+  if (!row || row.cover_attempts < 3) return;
+  if (coverPhase) {
+    const keep = row.cover_url && !isDiscogsImage(row.cover_url) ? row.cover_url : null;
+    db.prepare('UPDATE albums SET cover_url = ?, cover_checked_at = CURRENT_TIMESTAMP, releases_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(keep, albumId);
+  } else {
+    db.prepare('UPDATE albums SET releases_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(albumId);
+  }
+}
+
+/** Ile albumów nie ma jeszcze sprawdzonej okładki. */
+export function uncheckedCount() {
+  return (db.prepare('SELECT COUNT(*) n FROM albums WHERE cover_checked_at IS NULL').get() as { n: number }).n;
 }
 
 // ---------- Usuwanie płyt bez okładki ----------
@@ -235,11 +263,11 @@ export function coverlessCount() {
 /**
  * Usuwa na stałe sprawdzone płyty bez okładki razem z półkami, opiniami, komentarzami, wydaniami i ofertami
  * (kaskada w bazie), a potem wykonawców bez żadnej płyty. Wcześniej robi kopię bazy obok pliku bazy.
- * Działa tylko, gdy cały katalog jest już sprawdzony.
+ * Działa tylko, gdy okładka każdego albumu jest już sprawdzona.
  */
 export async function deleteCoverlessAlbums() {
-  if (state().running) throw new Error('Sprawdzanie okładek jeszcze trwa. Usuwanie będzie możliwe po jego zakończeniu.');
-  const left = (db.prepare('SELECT COUNT(*) n FROM albums WHERE cover_checked_at IS NULL').get() as { n: number }).n;
+  // Dociąganie okładek wydań może trwać dalej; ważne, żeby każdy album miał już sprawdzoną okładkę
+  const left = uncheckedCount();
   if (left > 0) throw new Error(`Nie wszystkie płyty są sprawdzone (zostało ${left}). Najpierw dokończ sprawdzanie.`);
   const backup = path.join(path.dirname(DB_PATH), `vinyle-przed-usunieciem-${new Date().toISOString().slice(0, 10)}.db`);
   if (!fs.existsSync(backup)) await db.backup(backup);

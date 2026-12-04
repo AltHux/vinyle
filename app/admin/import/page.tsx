@@ -6,7 +6,7 @@ import { DISCOGS_GENRES } from '@/lib/discogs';
 import { ActionForm } from '@/components/ActionForm';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { deleteCoverless, startCoverCheck, startDiscogsImport, stopCoverCheck, stopDiscogsImport } from '@/app/actions';
-import { coverlessCount, coverWorkerStatus } from '@/lib/coverart';
+import { coverlessCount, coverWorkerStatus, uncheckedCount } from '@/lib/coverart';
 
 export const metadata = { title: 'Import z Discogs' };
 
@@ -31,6 +31,7 @@ export default async function ImportPage() {
   const hasToken = Boolean(process.env.DISCOGS_TOKEN);
   const covers = coverWorkerStatus();
   const coverless = coverlessCount();
+  const unchecked = uncheckedCount();
   const counts = db
     .prepare('SELECT (SELECT COUNT(*) FROM albums) albums, (SELECT COUNT(*) FROM albums WHERE discogs_master_id IS NOT NULL) discogs, (SELECT COUNT(*) FROM releases) releases')
     .get() as { albums: number; discogs: number; releases: number };
@@ -77,20 +78,29 @@ export default async function ImportPage() {
           )
         )}
         {covers.lastError && <p className="small muted">Ostatni błąd ({covers.errors}): {covers.lastError}</p>}
-        {!covers.running && covers.done === covers.total && coverless > 0 && (
-          <details style={{ marginTop: 10 }}>
-            <summary>Usuń płyty bez okładki ({coverless})</summary>
-            <p className="small">
-              Usuwa na stałe {coverless} płyt bez okładki razem z ich wydaniami, półkami, opiniami, komentarzami i ofertami sklepów,
-              a potem wykonawców bez żadnej płyty. Przed usunięciem serwer zapisuje kopię bazy na dysku (/data).
-            </p>
-            <ActionForm action={deleteCoverless} submit="Usuń na stałe">
-              <div className="field">
-                <label htmlFor="confirm">Wpisz USUŃ, żeby potwierdzić</label>
-                <input id="confirm" name="confirm" autoComplete="off" />
-              </div>
-            </ActionForm>
-          </details>
+        {coverless > 0 && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+            <h4 style={{ margin: '0 0 6px' }}>Usuń płyty bez okładki ({coverless})</h4>
+            {unchecked > 0 ? (
+              <p className="small muted">
+                Będzie można je usunąć, gdy okładka każdej płyty zostanie sprawdzona. Zostało do sprawdzenia: {unchecked}.
+                {!covers.running && ' Sprawdzanie stoi: kliknij „Sprawdź pozostałe” powyżej.'}
+              </p>
+            ) : (
+              <>
+                <p className="small">
+                  Usuwa na stałe {coverless} płyt bez okładki razem z ich wydaniami, półkami, opiniami, komentarzami i ofertami sklepów,
+                  a potem wykonawców bez żadnej płyty. Przed usunięciem serwer zapisuje kopię bazy na dysku (/data).
+                </p>
+                <ActionForm action={deleteCoverless} submit="Usuń na stałe">
+                  <div className="field">
+                    <label htmlFor="confirm">Wpisz USUŃ, żeby potwierdzić</label>
+                    <input id="confirm" name="confirm" autoComplete="off" />
+                  </div>
+                </ActionForm>
+              </>
+            )}
+          </div>
         )}
       </div>
 
