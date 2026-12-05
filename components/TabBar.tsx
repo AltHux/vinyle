@@ -26,12 +26,13 @@ export function TabBar({ zalogowany, sklep = false }: { zalogowany: boolean; skl
           // Sprzedawca: w środku skaner kodów zamiast dodawania płyty do katalogu
           { href: '/sklep/skanuj', label: 'Skanuj', ikona: 'skanuj', aktywna: (x: string) => x.startsWith('/sklep/skanuj') } as Zakladka,
           { href: '/sklep/panel', label: 'Mój sklep', ikona: 'sklep', aktywna: (x: string) => x.startsWith('/sklep/panel') } as Zakladka,
-          { href: '/polka', label: 'Półka', ikona: 'polka', aktywna: (x: string) => x.startsWith('/polka') } as Zakladka,
+          { href: '/polka', label: 'Półka', ikona: 'polka', aktywna: (x: string) => x.startsWith('/polka') && !x.startsWith('/polka/skanuj') } as Zakladka,
         ]
       : zalogowany
       ? [
-          { href: '/dodaj', label: 'Dodaj', ikona: 'dodaj', aktywna: (x: string) => x.startsWith('/dodaj') } as Zakladka,
-          { href: '/polka', label: 'Półka', ikona: 'polka', aktywna: (x: string) => x.startsWith('/polka') } as Zakladka,
+          // W środku skaner kodów: najszybszy sposób, żeby dodać płytę na półkę (ręczne dodawanie jest pod skanerem)
+          { href: '/polka/skanuj', label: 'Skanuj', ikona: 'skanuj', aktywna: (x: string) => x.startsWith('/polka/skanuj') || x.startsWith('/dodaj') } as Zakladka,
+          { href: '/polka', label: 'Półka', ikona: 'polka', aktywna: (x: string) => x.startsWith('/polka') && !x.startsWith('/polka/skanuj') } as Zakladka,
           { href: '/profil', label: 'Profil', ikona: 'profil', aktywna: (x: string) => x.startsWith('/profil') } as Zakladka,
         ]
       : [

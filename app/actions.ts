@@ -384,6 +384,41 @@ export async function toggleRelease(fd: FormData) {
   revalidatePath(`/plyta/${rel.slug}`);
 }
 
+/** Płyta zeskanowana z kodu kreskowego trafia na półkę: "mam" albo "chcę", z konkretnym wydaniem, jeśli je znamy. */
+export async function addScanToShelf(fd: FormData) {
+  const albumId = optInt(fd, 'album_id');
+  const kod = str(fd, 'kod').replace(/\D/g, '').slice(0, 13);
+  const back = `/polka/skanuj?kod=${kod}`;
+  const user = await requireUser(back);
+  const status = str(fd, 'status');
+  if (!albumId || !albumSlug(albumId) || (status !== 'mam' && status !== 'chce')) return;
+  const releaseId = optInt(fd, 'release_id');
+  const rel = releaseId
+    ? (db.prepare('SELECT id FROM releases WHERE id = ? AND album_id = ?').get(releaseId, albumId) as { id: number } | undefined)
+    : undefined;
+
+  db.transaction(() => {
+    if (rel) {
+      db.prepare(
+        `INSERT INTO user_releases (user_id, release_id, status) VALUES (?, ?, ?)
+         ON CONFLICT (user_id, release_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
+      ).run(user.id, rel.id, status);
+    }
+    // "Chcę" nie zdejmuje z półki albumu, który już masz (np. w innym wydaniu)
+    const current = (db.prepare('SELECT status FROM shelf WHERE user_id = ? AND album_id = ?').get(user.id, albumId) as
+      | { status: string | null }
+      | undefined)?.status;
+    const next = status === 'chce' && current === 'mam' ? 'mam' : status;
+    db.prepare(
+      `INSERT INTO shelf (user_id, album_id, status) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, album_id) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP`,
+    ).run(user.id, albumId, next);
+  })();
+  syncWish(user.id, albumId);
+  revalidatePath('/', 'layout');
+  redirect(`${back}&dodano=${status}`);
+}
+
 // ---------- Dodawanie do bazy ----------
 
 export async function addAlbum(_: FormState, fd: FormData): Promise<FormState> {

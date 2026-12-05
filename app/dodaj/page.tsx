@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { ActionForm } from '@/components/ActionForm';
@@ -13,6 +14,7 @@ export default async function AddAlbum() {
     <div className="form-page">
       <h1>Dodaj płytę do bazy</h1>
       <p className="muted">Dodajesz album. Konkretne wydania (pressingi) dopiszesz na jego stronie.</p>
+      <p className="notice">Masz płytę pod ręką? <Link href="/polka/skanuj">Zeskanuj kod kreskowy</Link>, a znajdziemy ją w katalogu albo w Discogs i dodamy na Twoją półkę.</p>
       <ActionForm action={addAlbum} submit="Dodaj płytę">
         <div className="row">
           <div className="field">
