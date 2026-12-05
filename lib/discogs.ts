@@ -301,7 +301,7 @@ export function normalizeBarcode(raw: string): string | null {
 }
 
 type SearchRelease = { id: number; type: string; master_id?: number; format?: string[] };
-type FullRelease = {
+export type FullRelease = {
   id: number;
   title: string;
   master_id?: number;
@@ -312,7 +312,7 @@ type FullRelease = {
   styles?: string[];
   tracklist?: Master['tracklist'];
   labels?: { name: string; catno?: string }[];
-  formats?: { name: string; descriptions?: string[] }[];
+  formats?: { name: string; descriptions?: string[]; text?: string }[];
 };
 
 export type BarcodeHit = { albumId: number; releaseId: number | null; fromDiscogs: boolean };

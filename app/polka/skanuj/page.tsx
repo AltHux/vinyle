@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { ScanAlbumHead } from '@/components/ScanAlbumHead';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
-import { Cover } from '@/components/Cover';
 import { releaseLabel } from '@/components/ItemFields';
 import { addScanToShelf } from '@/app/actions';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { editionTags } from '@/lib/editions';
 import { lookupBarcode } from '@/lib/scan';
 
 export const metadata = { title: 'Skanuj płytę na półkę' };
@@ -57,18 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       {album && (
         <>
           <section className="panel scan-hit">
-            <div className="scan-album">
-              <Link href={`/plyta/${album.slug}`}><Cover title={album.title} artist={album.artist} url={album.cover_url} size="md" /></Link>
-              <div>
-                <span className="eyebrow">{fromDiscogs ? 'Znalezione w Discogs, dodane do katalogu' : 'Znalezione w katalogu'}</span>
-                <h2><Link href={`/plyta/${album.slug}`}>{album.title}</Link></h2>
-                <p className="muted" style={{ margin: 0 }}>{album.artist}{album.year && `, ${album.year}`}</p>
-                <p className="small muted" style={{ margin: '6px 0 0' }}>
-                  {release ? releaseLabel(release) : 'Nie rozpoznaliśmy konkretnego wydania, wybierz je poniżej.'}
-                  <span className="catno"> · {code}</span>
-                </p>
-              </div>
-            </div>
+            <ScanAlbumHead album={album} release={release} code={code} fromDiscogs={fromDiscogs} />
 
             {added ? (
               <p className="ok scan-done" role="status">
@@ -97,7 +87,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
                   <select id="scan-release" name="release_id" defaultValue={release?.id ?? ''}>
                     <option value="">Nie wiem / dowolne wydanie</option>
                     {releases.map((r) => (
-                      <option key={r.id} value={r.id}>{releaseLabel(r)}</option>
+                      <option key={r.id} value={r.id}>
+                        {[releaseLabel(r), ...editionTags(r).filter((t) => ['clear', 'splatter', 'color', 'picture'].includes(t.key)).map((t) => t.label.toLowerCase())].join(' · ')}
+                      </option>
                     ))}
                   </select>
                 </div>

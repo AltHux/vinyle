@@ -277,3 +277,36 @@ export async function deleteCoverlessAlbums() {
     return { albums, artists, backup };
   })();
 }
+
+// ---------- Wydanie po kodzie kreskowym (skaner) ----------
+
+type MbSearchRelease = { id: string; score?: number; barcode?: string | null; disambiguation?: string };
+type MbReleaseLookup = MbRelease & { 'cover-art-archive'?: { front?: boolean } };
+
+/**
+ * Wydanie MusicBrainz o danym kodzie kreskowym, razem z informacją, czy CAA ma jego przednią okładkę.
+ * Ten sam kod mają czasem różne wersje (np. czarna i kolorowa), więc gdy znamy wydanie Discogs,
+ * wybieramy to wydanie MusicBrainz, które do niego linkuje; inaczej pierwsze z okładką.
+ */
+export async function mbReleaseByBarcode(code: string, discogsReleaseId: number | null) {
+  const variants = [...new Set([code, code.replace(/^0+(?=\d{12}$)/, ''), code.length === 12 ? `0${code}` : code])];
+  const q = variants.map((v) => `barcode:${v}`).join(' OR ');
+  const res = await getJson<{ releases?: MbSearchRelease[] }>(`${MB}/release?query=${encodeURIComponent(q)}&limit=10&fmt=json`);
+  const same = (res?.releases ?? []).filter((r) => r.barcode && variants.includes(r.barcode.replace(/\D/g, ''))).slice(0, 3);
+  let fallback: { id: string; note: string | null; front: boolean } | null = null;
+  for (const r of same) {
+    const full = await getJson<MbReleaseLookup>(`${MB}/release/${r.id}?inc=url-rels&fmt=json`);
+    if (!full) continue;
+    const hit = { id: full.id, note: full.disambiguation || null, front: Boolean(full['cover-art-archive']?.front) };
+    const linksDiscogs = (full.relations ?? []).some((rel) => {
+      const m = rel.url?.resource?.match(/discogs\.com\/release\/(\d+)/);
+      return m && Number(m[1]) === discogsReleaseId;
+    });
+    if (linksDiscogs) return hit;
+    if (!fallback || (!fallback.front && hit.front)) fallback = hit;
+  }
+  // Żadne nie linkuje do naszego wydania Discogs: bierzemy to z okładką (przód okładki różnych wersji zwykle jest ten sam)
+  return fallback;
+}
+
+export const caaReleaseFront = (mbid: string) => `https://coverartarchive.org/release/${mbid}/front-500`;
