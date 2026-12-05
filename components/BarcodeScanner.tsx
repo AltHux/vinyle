@@ -23,7 +23,7 @@ function clean(raw: string) {
  * Skaner kodów kreskowych z aparatu telefonu.
  * Chrome na Androidzie ma wbudowany BarcodeDetector; Safari na iPhonie i reszta używa biblioteki ZXing (ładowanej dopiero wtedy).
  */
-export function BarcodeScanner({ autoStart = false }: { autoStart?: boolean }) {
+export function BarcodeScanner({ autoStart = false, target }: { autoStart?: boolean; target: '/sklep/skanuj' | '/polka/skanuj' }) {
   const router = useRouter();
   const video = useRef<HTMLVideoElement>(null);
   const stopRef = useRef<Stop | null>(null);
@@ -41,9 +41,9 @@ export function BarcodeScanner({ autoStart = false }: { autoStart?: boolean }) {
       stop();
       setState('found');
       navigator.vibrate?.(80);
-      router.push(`/sklep/skanuj?kod=${code}`);
+      router.push(`${target}?kod=${code}`);
     },
-    [router, stop],
+    [router, stop, target],
   );
 
   const start = useCallback(async () => {

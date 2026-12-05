@@ -779,3 +779,9 @@ td.release-cover img { display: block; width: 44px; height: 44px; object-fit: co
 /* Na telefonie tabela wydań przewija się w bok, więc oznaczenia pokazujemy też pod wytwórnią */
 .edition-tags-inline { display: none; }
 @media (max-width: 700px) { .edition-tags-inline { display: inline-flex; margin-top: 6px; } }
+
+/* Skaner półki */
+.scan-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.scan-buttons .btn { width: 100%; margin: 0; }
+.scan-done { margin: 0 0 16px; font-weight: 600; }
+@media (max-width: 420px) { .scan-buttons { grid-template-columns: 1fr; } }
