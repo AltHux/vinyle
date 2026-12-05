@@ -1,5 +1,6 @@
 import { isCaaImage, shownCover } from '@/lib/cover-url';
-import { editionTags } from '@/lib/editions';
+import { editionTags, vinylColorFrom } from '@/lib/editions';
+import { EditionTags } from '@/components/EditionTags';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { COMMENT_MAX, db, STATUS_LABEL, type Status } from '@/lib/db';
@@ -68,10 +69,13 @@ export default async function AlbumPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ wydania?: string }>;
+  searchParams: Promise<{ wydania?: string; wydanie?: string }>;
 }) {
   const album = getAlbum((await params).slug);
-  const onlyCollector = (await searchParams).wydania === 'kolekcjonerskie';
+  const sp = await searchParams;
+  const onlyCollector = sp.wydania === 'kolekcjonerskie';
+  // Wydanie otwarte ze skanera: podświetlamy jego wiersz
+  const picked = Number(sp.wydanie) || null;
   if (!album) notFound();
   const user = await currentUser();
 
@@ -393,7 +397,7 @@ export default async function AlbumPage({
                   const rCover = shownCover(r.cover_url);
                   const tags = tagsById.get(r.id)!;
                   return (
-                    <tr key={r.id} className={tags.length ? 'release-collector' : undefined}>
+                    <tr key={r.id} id={`wydanie-${r.id}`} className={[tags.length ? 'release-collector' : '', r.id === picked ? 'release-picked' : ''].join(' ').trim() || undefined}>
                       <td className="release-cover">
                         {rCover && (
                           <a href={rCover.replace(/-500(\.jpg)?$/, '-1200$1')} target="_blank" rel="noopener" title="Okładka tego wydania (Cover Art Archive)">
@@ -408,30 +412,17 @@ export default async function AlbumPage({
                         ) : (r.label ?? '—')}
                         {r.notes && <div className="muted small">{r.notes}</div>}
                         {r.mb_note && r.mb_note !== r.notes && <div className="muted small">{r.mb_note}</div>}
-                        {tags.length > 0 && (
-                          <span className="edition-tags edition-tags-inline">
-                            {tags.map((t) => (
-                              <span key={t.key + t.label} className={`edition-tag edition-${t.key}`}>
-                                {t.color && <i style={{ background: t.color }} />}
-                                {t.label}
-                              </span>
-                            ))}
-                          </span>
-                        )}
+                        <EditionTags tags={tags} className="edition-tags-inline" title={r.vinyl_color ?? undefined} />
                       </td>
                       <td className="catno">{r.catalog_no ?? '—'}</td>
                       <td>{r.country ?? '—'}</td>
                       <td>{r.format ?? '—'}</td>
                       <td>
                         {tags.length > 0 ? (
-                          <span className="edition-tags">
-                            {tags.map((t) => (
-                              <span key={t.key + t.label} className={`edition-tag edition-${t.key}`}>
-                                {t.color && <i style={{ background: t.color }} />}
-                                {t.label}
-                              </span>
-                            ))}
-                          </span>
+                          <>
+                            <EditionTags tags={tags} title={r.vinyl_color ?? undefined} />
+                            {r.vinyl_color && r.vinyl_color !== vinylColorFrom(r.vinyl_color) && <div className="muted small release-vinyl-text">{r.vinyl_color}</div>}
+                          </>
                         ) : (r.vinyl_color ?? '—')}
                       </td>
                       <td className="actions">

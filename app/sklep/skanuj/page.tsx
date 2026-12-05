@@ -1,9 +1,9 @@
 import Link from 'next/link';
+import { ScanAlbumHead } from '@/components/ScanAlbumHead';
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
-import { Cover } from '@/components/Cover';
-import { ItemFields, releaseLabel } from '@/components/ItemFields';
+import { ItemFields } from '@/components/ItemFields';
 import { addItem } from '@/app/shop-actions';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -53,18 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
       {album && (
         <>
           <section className="panel scan-hit">
-            <div className="scan-album">
-              <Link href={`/plyta/${album.slug}`}><Cover title={album.title} artist={album.artist} url={album.cover_url} size="md" /></Link>
-              <div>
-                <span className="eyebrow">{fromDiscogs ? 'Znalezione w Discogs, dodane do katalogu' : 'Znalezione w katalogu'}</span>
-                <h2><Link href={`/plyta/${album.slug}`}>{album.title}</Link></h2>
-                <p className="muted" style={{ margin: 0 }}>{album.artist}{album.year && `, ${album.year}`}</p>
-                <p className="small muted" style={{ margin: '6px 0 0' }}>
-                  {release ? releaseLabel(release) : 'Nie rozpoznaliśmy konkretnego wydania, wybierz je poniżej.'}
-                  <span className="catno"> · {code}</span>
-                </p>
-              </div>
-            </div>
+            <ScanAlbumHead album={album} release={release} code={code} fromDiscogs={fromDiscogs} />
             {mine.length > 0 && (
               <div className="notice scan-mine">
                 Masz już w sklepie:{' '}

@@ -1,9 +1,16 @@
 import { db } from './db';
 import { findByBarcode, normalizeBarcode, type BarcodeHit } from './discogs';
 import { hit, hits } from './ratelimit';
+import { enrichReleaseWithin } from './release-details';
 
 export type ScanAlbum = { id: number; title: string; slug: string; year: number | null; cover_url: string | null; artist: string };
-export type ScanRelease = { id: number; label: string | null; catalog_no: string | null; year: number | null; country: string | null; format: string | null };
+export type ScanRelease = {
+  id: number; label: string | null; catalog_no: string | null; year: number | null; country: string | null; format: string | null;
+  vinyl_color: string | null; notes: string | null; mb_note: string | null; cover_url: string | null;
+};
+
+/** Ile skaner czeka na kolor i zdjęcie wydania; dłuższe sprawdzanie kończy się w tle. */
+const DETAILS_WAIT_MS = 6000;
 
 /** Ile kodów spoza katalogu (czyli zapytań do Discogs) jedna osoba może sprawdzić w 10 minut. */
 const DISCOGS_LOOKUPS_PER_10_MIN = 40;
@@ -34,13 +41,16 @@ export async function lookupBarcode(raw: string, userId: number) {
     }
   }
 
+  // Kolor winylu i zdjęcie tego konkretnego wydania (Discogs CC0 + Cover Art Archive)
+  if (found?.releaseId && code) await enrichReleaseWithin(found.releaseId, code, DETAILS_WAIT_MS);
+
   const album = found
     ? (db
         .prepare('SELECT a.id, a.title, a.slug, a.year, a.cover_url, ar.name artist FROM albums a JOIN artists ar ON ar.id = a.artist_id WHERE a.id = ?')
         .get(found.albumId) as ScanAlbum | undefined)
     : undefined;
   const releases = album
-    ? (db.prepare('SELECT id, label, catalog_no, year, country, format FROM releases WHERE album_id = ? ORDER BY year').all(album.id) as ScanRelease[])
+    ? (db.prepare('SELECT id, label, catalog_no, year, country, format, vinyl_color, notes, mb_note, cover_url FROM releases WHERE album_id = ? ORDER BY year').all(album.id) as ScanRelease[])
     : [];
   const release = found?.releaseId ? releases.find((r) => r.id === found.releaseId) : undefined;
   return { code, problem, fromDiscogs: !!found?.fromDiscogs, album, releases, release };
