@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ALBUM_CARD_SQL, db, type AlbumCard } from '@/lib/db';
 import { AlbumGrid } from '@/components/AlbumGrid';
 import { plural } from '@/lib/plural';
+import { currentUser } from '@/lib/auth';
 import { abs, JsonLd, labelName, labelSlug, metaText } from '@/lib/seo';
 
 type Artist = { id: number; name: string; slug: string; country: string | null };
@@ -41,6 +42,18 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
   const artist = getArtist((await params).slug);
   if (!artist) notFound();
   const albums = getAlbums(artist.id);
+  const user = await currentUser();
+  // Co z dyskografii zalogowany ma na półce albo chce mieć
+  const mine = new Map(
+    user
+      ? (db
+          .prepare("SELECT s.album_id, s.status FROM shelf s JOIN albums a ON a.id = s.album_id WHERE s.user_id = ? AND a.artist_id = ? AND s.status IN ('mam', 'chce')")
+          .all(user.id, artist.id) as { album_id: number; status: string }[]).map((r) => [r.album_id, r.status])
+      : [],
+  );
+  const owned = [...mine.values()].filter((v) => v === 'mam').length;
+  const years = albums.map((a) => a.year).filter((y): y is number => y != null);
+  const span = years.length ? (Math.min(...years) === Math.max(...years) ? String(years[0]) : `${Math.min(...years)}–${Math.max(...years)}`) : '';
   const genres = db
     .prepare(
       `SELECT g.name, g.slug, COUNT(*) n FROM album_genres ag JOIN genres g ON g.id = ag.genre_id
@@ -83,8 +96,18 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
           {genres.map((g) => <Link key={g.slug} href={`/plyty?g=${g.slug}`} className="chip">{g.name}</Link>)}
         </div>
       )}
-      <h2>Dyskografia</h2>
-      <AlbumGrid albums={albums} />
+      <div className="disco-head">
+        <h2>Dyskografia</h2>
+        <span className="muted small">
+          {[span, `${albums.length} ${plural(albums.length, 'album', 'albumy', 'albumów')}`, user && albums.length ? `masz ${owned} z ${albums.length}` : ''].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+      <AlbumGrid
+        albums={albums}
+        badge={(a) =>
+          mine.get(a.id) === 'mam' ? <span className="tag tag-mam">Masz</span> : mine.get(a.id) === 'chce' ? <span className="tag tag-chce">Chcesz</span> : null
+        }
+      />
       {labels.length > 0 && (
         <>
           <h2>Wytwórnie</h2>
