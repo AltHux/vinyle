@@ -873,3 +873,7 @@ tr.release-picked td:first-child { box-shadow: inset 3px 0 0 var(--accent-2); }
 .disco-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .track-hits .cover-gen span { display: none; }
 @media (max-width: 760px) { .catalog-search .sidebar { order: 2; } }
+.pager { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 28px 0 8px; }
+.pager-nums { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pager .chip.disabled { opacity: .4; pointer-events: none; }
+@media (max-width: 480px) { .pager-nums .chip:not(.active) { display: none; } .pager-nums .muted { display: none; } }

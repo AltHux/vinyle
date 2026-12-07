@@ -25,10 +25,13 @@ const SORT_LABEL: Record<keyof typeof SORTS, string> = {
   nowe: 'Ostatnio dodane',
 };
 
-type SP = Promise<{ q?: string; g?: string; sort?: string; dekada?: string; typ?: string }>;
+type SP = Promise<{ q?: string; g?: string; sort?: string; dekada?: string; typ?: string; strona?: string }>;
+
+/** Płyt na stronie katalogu: wczytywanie całego katalogu naraz trwało przy 27 tys. płyt kilka sekund. */
+const PAGE = 48;
 
 export default async function Catalog({ searchParams }: { searchParams: SP }) {
-  const { q: rawQ = '', g = '', sort = 'popularne', dekada = '', typ: rawTyp } = await searchParams;
+  const { q: rawQ = '', g = '', sort = 'popularne', dekada = '', typ: rawTyp, strona = '1' } = await searchParams;
   const q = rawQ.trim().slice(0, 100);
   const typ: SearchType = q ? searchType(rawTyp) : 'wszystko';
   const sortKey = (sort in SORTS ? sort : 'popularne') as keyof typeof SORTS;
@@ -45,9 +48,18 @@ export default async function Catalog({ searchParams }: { searchParams: SP }) {
     where.push('a.year BETWEEN ? AND ?');
     params.push(dec, dec + 9);
   }
-  const albums = !q || typ === 'wszystko' || typ === 'album' ? db
-    .prepare(`SELECT * FROM (${ALBUM_CARD_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''}) a ORDER BY ${SORTS[sortKey].replace(/a\./g, '')}`)
-    .all(...params) as AlbumCard[] : [];
+  const showAlbums = !q || typ === 'wszystko' || typ === 'album';
+  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const albumTotal = showAlbums
+    ? (db.prepare(`SELECT COUNT(*) n FROM albums a JOIN artists ar ON ar.id = a.artist_id ${whereSql}`).get(...params) as { n: number }).n
+    : 0;
+  const pages = Math.max(1, Math.ceil(albumTotal / PAGE));
+  const page = Math.min(pages, Math.max(1, parseInt(strona, 10) || 1));
+  const albums = showAlbums
+    ? (db
+        .prepare(`SELECT * FROM (${ALBUM_CARD_SQL} ${whereSql}) a ORDER BY ${SORTS[sortKey].replace(/a\./g, '')}, id LIMIT ? OFFSET ?`)
+        .all(...params, PAGE, (page - 1) * PAGE) as AlbumCard[])
+    : [];
   const artists = q && typ !== 'album' && typ !== 'piosenka' ? searchArtists(q, typ === 'zespol' ? 200 : 6) : [];
   const artistTotal = artists[0]?.total ?? 0;
   const tracks: TrackHit[] = q && (typ === 'wszystko' || typ === 'piosenka') ? searchTracks(q, typ === 'piosenka' ? 200 : 6) : [];
@@ -155,11 +167,14 @@ export default async function Catalog({ searchParams }: { searchParams: SP }) {
           </>
         )}
 
-        {(!q || typ === 'album' || (typ === 'wszystko' && (albums.length > 0 || (artists.length === 0 && tracks.length === 0)))) && (
+        {(!q || typ === 'album' || (typ === 'wszystko' && (albumTotal > 0 || (artists.length === 0 && tracks.length === 0)))) && (
           <>
             {q && typ === 'wszystko' && (artists.length > 0 || tracks.length > 0) && <h2>Albumy</h2>}
             <div className="toolbar">
-              <span className="muted">{albums.length} {plural(albums.length, 'płyta', 'płyty', 'płyt')}</span>
+              <span className="muted">
+                {albumTotal.toLocaleString('pl-PL')} {plural(albumTotal, 'płyta', 'płyty', 'płyt')}
+                {pages > 1 && ` · strona ${page} z ${pages.toLocaleString('pl-PL')}`}
+              </span>
               <form>
                 {q && <input type="hidden" name="q" value={q} />}
                 {q && typ !== 'wszystko' && <input type="hidden" name="typ" value={typ} />}
@@ -173,6 +188,7 @@ export default async function Catalog({ searchParams }: { searchParams: SP }) {
               </form>
             </div>
             <AlbumGrid albums={albums} />
+            {pages > 1 && <Pager page={page} pages={pages} href={(n) => link({ strona: n > 1 ? String(n) : '' })} />}
             {albums.length === 0 && (
               <p>Nie ma tej płyty w bazie? <Link href="/dodaj" style={{ color: 'var(--accent)' }}>Dodaj ją</Link>.</p>
             )}
@@ -205,5 +221,24 @@ function TrackList({ tracks }: { tracks: TrackHit[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Numery stron: pierwsza, ostatnia i dwie wokół bieżącej, reszta jako „…”. */
+function Pager({ page, pages, href }: { page: number; pages: number; href: (n: number) => string }) {
+  const nums = [...new Set([1, page - 2, page - 1, page, page + 1, page + 2, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  return (
+    <nav className="pager" aria-label="Strony katalogu">
+      {page > 1 ? <Link href={href(page - 1)} className="chip" rel="prev">‹ Poprzednia</Link> : <span className="chip disabled">‹ Poprzednia</span>}
+      <span className="pager-nums">
+        {nums.map((n, i) => (
+          <span key={n} style={{ display: 'contents' }}>
+            {i > 0 && n - nums[i - 1] > 1 && <span className="muted">…</span>}
+            {n === page ? <span className="chip active" aria-current="page">{n}</span> : <Link href={href(n)} className="chip">{n}</Link>}
+          </span>
+        ))}
+      </span>
+      {page < pages ? <Link href={href(page + 1)} className="chip" rel="next">Następna ›</Link> : <span className="chip disabled">Następna ›</span>}
+    </nav>
   );
 }
