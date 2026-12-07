@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { SearchBox } from '@/components/SearchBox';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { Avatar } from '@/components/Avatar';
@@ -50,9 +52,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="logo">
               <span className="logo-disc" aria-hidden /> Vinyle
             </Link>
-            <form action="/plyty" className="search">
-              <input name="q" type="search" placeholder="Szukaj płyty lub wykonawcy…" aria-label="Szukaj" />
-            </form>
+            <Suspense fallback={<form action="/plyty" className="search"><input name="q" type="search" placeholder="Szukaj zespołu, albumu lub piosenki…" aria-label="Szukaj" /></form>}>
+              <SearchBox />
+            </Suspense>
             <nav className="nav">
               <Link href="/plyty" className="nav-tab">Katalog</Link>
               <Link href="/gatunki">Gatunki</Link>
