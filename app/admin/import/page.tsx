@@ -16,11 +16,12 @@ type Job = {
 };
 const STATUS: Record<string, string> = { running: 'trwa', done: 'zakończony', failed: 'błąd', stopped: 'zatrzymany' };
 
-function describe(p: { mode: string; genre?: string; style?: string; country?: string; yearFrom?: number; yearTo?: number; limit?: number; ids?: number[] }) {
-  if (p.mode === 'ids') return `${p.ids?.length} wskazanych płyt`;
-  if (p.mode === 'all') return `Wszystkie gatunki · do ${p.limit} nowych w każdym`;
+function describe(p: { onlyWithCover?: boolean; mode: string; genre?: string; style?: string; country?: string; yearFrom?: number; yearTo?: number; limit?: number; ids?: number[] }) {
+  const cover = p.onlyWithCover ? ' · tylko z okładką' : '';
+  if (p.mode === 'ids') return `${p.ids?.length} wskazanych płyt${cover}`;
+  if (p.mode === 'all') return `Wszystkie gatunki · do ${p.limit} nowych w każdym${cover}`;
   const years = p.yearFrom || p.yearTo ? `${p.yearFrom ?? '…'}–${p.yearTo ?? '…'}` : null;
-  return [p.genre, p.style, p.country, years].filter(Boolean).join(' · ') + ` · do ${p.limit} nowych`;
+  return [p.genre, p.style, p.country, years].filter(Boolean).join(' · ') + ` · do ${p.limit} nowych${cover}`;
 }
 
 export default async function ImportPage() {
@@ -109,6 +110,9 @@ export default async function ImportPage() {
         <p className="small muted" style={{ marginTop: 0 }}>Bierze najpopularniejsze albumy (najczęściej posiadane na Discogs), które jeszcze nie są w bazie.</p>
         <ActionForm action={startDiscogsImport} submit="Importuj">
           <input type="hidden" name="mode" value="search" />
+          <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 10px' }}>
+            <input type="checkbox" name="only_with_cover" defaultChecked /> Tylko płyty z okładką w Cover Art Archive
+          </label>
           <div className="row">
             <div className="field">
               <label htmlFor="genre">Gatunek</label>
@@ -133,6 +137,9 @@ export default async function ImportPage() {
         <h3>Konkretne płyty</h3>
         <ActionForm action={startDiscogsImport} submit="Importuj wskazane">
           <input type="hidden" name="mode" value="ids" />
+          <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 10px' }}>
+            <input type="checkbox" name="only_with_cover" defaultChecked /> Tylko płyty z okładką w Cover Art Archive
+          </label>
           <div className="field">
             <label htmlFor="ids">Linki do masterów z Discogs, jeden na linię</label>
             <textarea id="ids" name="ids" rows={5} placeholder={'https://www.discogs.com/master/5460-Miles-Davis-Kind-Of-Blue\nhttps://www.discogs.com/master/...'} />

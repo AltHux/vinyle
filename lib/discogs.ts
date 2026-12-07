@@ -1,5 +1,5 @@
 import { db, slugify, uniqueSlug } from './db';
-import { startCoverWorker } from './coverart';
+import { caaFront, findReleaseGroup, startCoverWorker } from './coverart';
 
 // Import albumów (masterów) i ich wydań winylowych z Discogs API.
 // Limit API dla zalogowanych to 60 zapytań na minutę, więc import idzie w tle, krok po kroku.
@@ -33,11 +33,15 @@ const STYLE_MAP: [RegExp, [string, string]][] = [
   [/punk|hardcore|new wave/i, ['punk', 'Punk i post-punk']],
 ];
 
-export type ImportParams =
+export type ImportParams = (
   | { mode: 'search'; genre?: string; style?: string; country?: string; yearFrom?: number; yearTo?: number; limit: number }
   // Po kolei każdy gatunek z DISCOGS_GENRES, do `limit` nowych płyt w każdym
   | { mode: 'all'; country?: string; yearFrom?: number; yearTo?: number; limit: number }
-  | { mode: 'ids'; ids: number[] };
+  | { mode: 'ids'; ids: number[] }
+) & {
+  // Dodaje tylko płyty, które mają przednią okładkę w Cover Art Archive (sprawdzane przed zapisem)
+  onlyWithCover?: boolean;
+};
 
 export type Master = {
   id: number | null;
@@ -184,25 +188,43 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
       const year = parseInt(v.released ?? '', 10) || null;
       releases += insR.run(album.id, v.label ?? null, catno, v.country ?? null, year, v.format ?? null, v.id, userId).changes;
     }
-    return { created, releases };
+    return { created, releases, albumId: album.id };
   })();
 }
 
-/** Pobiera mastera z wydaniami winylowymi i zapisuje w katalogu (dopisuje brakujące wydania, tracklistę, gatunki). */
-export async function fetchAndSaveMaster(masterId: number, userId: number) {
+/**
+ * Pobiera mastera z wydaniami winylowymi i zapisuje w katalogu (dopisuje brakujące wydania, tracklistę, gatunki).
+ * `onlyWithCover`: najpierw szuka okładki w Cover Art Archive; bez niej nic nie zapisuje i zwraca `noCover`.
+ */
+export async function fetchAndSaveMaster(masterId: number, userId: number, opts: { onlyWithCover?: boolean } = {}) {
   const master = await api<Master>(`/masters/${masterId}`, 0, true);
+  let cover: { rg: string; url: string } | null = null;
+  if (opts.onlyWithCover) {
+    const rg = await findReleaseGroup({ discogsMasterId: masterId, title: master.title, artist: cleanArtist(master.artists?.[0]?.name ?? '') });
+    const url = rg ? await caaFront(rg) : null;
+    if (!rg || !url) return { master, created: false, releases: 0, albumId: null, noCover: true };
+    cover = { rg, url };
+  }
   const versions = await api<{ versions: Version[] }>(
     `/masters/${masterId}/versions?format=Vinyl&sort=released&sort_order=asc&per_page=${MAX_VERSIONS}`,
     0,
     true,
   );
-  return { master, ...saveMaster(master, versions.versions ?? [], userId) };
+  const saved = saveMaster(master, versions.versions ?? [], userId);
+  if (cover) {
+    // Okładka już sprawdzona; okładki konkretnych wydań dociągnie potem sprawdzanie w tle
+    db.prepare(
+      `UPDATE albums SET mb_release_group = ?, cover_url = COALESCE(cover_url, ?), cover_checked_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+    ).run(cover.rg, cover.url, saved.albumId);
+  }
+  return { master, ...saved, noCover: false };
 }
 
-async function importMaster(jobId: number, masterId: number, userId: number) {
-  const { master, created, releases } = await fetchAndSaveMaster(masterId, userId);
+async function importMaster(jobId: number, masterId: number, userId: number, onlyWithCover: boolean) {
+  const { master, created, releases, noCover } = await fetchAndSaveMaster(masterId, userId, { onlyWithCover });
   const name = `${cleanArtist(master.artists?.[0]?.name ?? '?')} – ${master.title}`;
-  log(jobId, `${created ? '+' : '~'} ${name} (${releases} wydań)`);
+  log(jobId, noCover ? `- ${name} (brak okładki w Cover Art Archive, pominięta)` : `${created ? '+' : '~'} ${name} (${releases} wydań)`);
   return created;
 }
 
@@ -254,7 +276,7 @@ export function startImport(params: ImportParams, userId: number) {
         // W wyszukiwaniu pomijamy płyty, które już są, żeby limit dotyczył nowych
         if (skipKnown && known.get(id)) continue;
         try {
-          const created = await importMaster(jobId, id, userId);
+          const created = await importMaster(jobId, id, userId, Boolean(params.onlyWithCover));
           bump(created ? 'imported' : 'skipped');
           if (created) added++;
         } catch (e) {

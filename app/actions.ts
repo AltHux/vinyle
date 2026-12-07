@@ -525,6 +525,8 @@ export async function startDiscogsImport(_: FormState, fd: FormData): Promise<Fo
     if (!params.genre && !params.style && !params.country) return { error: 'Wybierz gatunek, styl albo kraj.' };
     }
   }
+  // Pole z formularza: domyślnie zaznaczone, więc import dodaje tylko płyty z okładką
+  params.onlyWithCover = fd.get('only_with_cover') === 'on';
   try {
     startImport(params, user!.id);
   } catch (e) {
