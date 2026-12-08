@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ScanAlbumHead } from '@/components/ScanAlbumHead';
+import { ScanCoverPanel } from '@/components/ScanCoverPanel';
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
@@ -71,6 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
               <ItemFields releases={releases} releaseId={release?.id} idPrefix="scan" />
             </ActionForm>
           </section>
+          <ScanCoverPanel album={album} userId={user.id} />
           <div className="scan-actions">
             <Link href="/sklep/skanuj?auto=1" className="btn btn-ghost">Skanuj następną płytę</Link>
           </div>

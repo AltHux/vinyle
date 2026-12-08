@@ -8,6 +8,9 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { fullDate, timeAgo } from '@/lib/time';
 import { CommentForm } from '@/components/CommentForm';
 import { Cover, coverHues } from '@/components/Cover';
+import { CoverUpload } from '@/components/CoverUpload';
+import { withdrawCover } from '@/app/cover-actions';
+import { coverCredit, myPendingCover } from '@/lib/cover-uploads';
 import { Avatar } from '@/components/Avatar';
 import { ActionForm } from '@/components/ActionForm';
 import { addRelease, deleteComment, saveShelf, setCover, toggleRelease } from '@/app/actions';
@@ -160,6 +163,8 @@ export default async function AlbumPage({
       : undefined;
 
   const cover = shownCover(album.cover_url);
+  const credit = coverCredit(album.id, cover);
+  const myCover = user && !cover ? myPendingCover(user.id, album.id) : undefined;
   const { hue, hue2 } = coverHues(album.title, album.artist);
   const heroStyle = {
     ['--h1' as string]: hue,
@@ -174,7 +179,7 @@ export default async function AlbumPage({
     url: abs(`/plyta/${album.slug}`),
     byArtist: { '@type': 'MusicGroup', name: album.artist, url: abs(`/artysta/${album.artist_slug}`) },
     ...(album.year ? { datePublished: String(album.year) } : {}),
-    ...(cover ? { image: cover } : {}),
+    ...(cover ? { image: cover.startsWith("/") ? abs(cover) : cover } : {}),
     ...(album.description ? { description: album.description } : {}),
     ...(genres.length ? { genre: genres.map((g) => g.name) } : {}),
     ...(tracks.length
@@ -206,12 +211,42 @@ export default async function AlbumPage({
               <a href={`https://musicbrainz.org/release-group/${album.mb_release_group}`} target="_blank" rel="noopener">Cover Art Archive</a>
             </p>
           )}
-          {user && (!cover || isAdmin(user)) && (
+          {credit && (credit.shop || credit.username) && (
+            <p className="small muted" style={{ marginTop: 6 }}>
+              Zdjęcie okładki:{' '}
+              {credit.shop && credit.shop_status === 'approved' ? (
+                <Link href={`/sklepy/${credit.shop_slug}`}>{credit.shop}</Link>
+              ) : credit.username && credit.profile_public ? (
+                <Link href={`/u/${encodeURIComponent(credit.username)}`}>{credit.username}</Link>
+              ) : (
+                credit.username
+              )}
+            </p>
+          )}
+          {user && myCover && (
+            <div className="cover-pending small">
+              <img src={`/okladka/${myCover.file}`} alt="Twoje zdjęcie okładki" />
+              <span className="muted">Twoje zdjęcie czeka na sprawdzenie.</span>
+              <form action={withdrawCover}>
+                <input type="hidden" name="upload_id" value={myCover.id} />
+                <button className="linkish">Wycofaj</button>
+              </form>
+            </div>
+          )}
+          {user && !cover && !myCover && !admin && (
+            <details style={{ marginTop: 10 }} className="small">
+              <summary>Dodaj zdjęcie okładki</summary>
+              <CoverUpload albumId={album.id} />
+            </details>
+          )}
+          {admin && (
             <details style={{ marginTop: 10 }} className="small">
               <summary>{cover ? 'Zmień okładkę' : 'Dodaj okładkę'}</summary>
+              <CoverUpload albumId={album.id} admin />
+              <p className="muted" style={{ margin: '10px 0 4px' }}>albo adres obrazka:</p>
               <form action={setCover} style={{ display: 'flex', gap: 8 }}>
                 <input type="hidden" name="album_id" value={album.id} />
-                <input name="cover_url" type="url" placeholder="https://…/okladka.jpg" defaultValue={cover ?? ''} />
+                <input name="cover_url" type="url" placeholder="https://…/okladka.jpg" defaultValue={cover && /^https?:/.test(cover) ? cover : ''} />
                 <button className="btn btn-small">Zapisz</button>
               </form>
             </details>
@@ -472,7 +507,7 @@ export default async function AlbumPage({
                   <div className="field"><label>Kolor winylu</label><input name="vinyl_color" placeholder="np. czarny, przezroczysty" /></div>
                 </div>
                 <div className="field"><label>Uwagi</label><input name="notes" placeholder="np. limitowane do 500 szt., z plakatem" /></div>
-                <div className="field"><label>Okładka wydania (URL, opcjonalnie)</label><input name="cover_url" type="url" /></div>
+                {admin && <div className="field"><label>Okładka wydania (URL, opcjonalnie)</label><input name="cover_url" type="url" /></div>}
               </ActionForm>
             </details>
           ) : (

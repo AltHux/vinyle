@@ -298,6 +298,26 @@ function migrate(db: Database.Database) {
   // Ile razy sprawdzanie albumu w MusicBrainz skończyło się błędem (po 3 razach album uznajemy za sprawdzony)
   // Wydanie rozpoznane skanerem: kiedy dociągnęliśmy jego kolor winylu (Discogs) i zdjęcie (CAA po kodzie kreskowym)
   if (!has('releases', 'details_checked_at')) db.exec('ALTER TABLE releases ADD COLUMN details_checked_at TEXT');
+  // Zdjęcia okładek wgrane przez użytkowników i sklepy; na stronie dopiero po zatwierdzeniu przez administratora
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS cover_uploads (
+      id INTEGER PRIMARY KEY,
+      album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL,
+      file TEXT NOT NULL UNIQUE,
+      width INTEGER,
+      height INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'replaced', 'removed')),
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      reviewed_at TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_cover_uploads_status ON cover_uploads(status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_cover_uploads_album ON cover_uploads(album_id, status);
+    CREATE INDEX IF NOT EXISTS idx_cover_uploads_user ON cover_uploads(user_id, status);
+  `);
   if (!has('albums', 'cover_attempts')) db.exec('ALTER TABLE albums ADD COLUMN cover_attempts INTEGER NOT NULL DEFAULT 0');
 }
 

@@ -6,6 +6,7 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { Avatar } from '@/components/Avatar';
 import { TabBar } from '@/components/TabBar';
+import { pendingCoverCount } from '@/lib/cover-uploads';
 import { ServiceWorker } from '@/components/ServiceWorker';
 import { cartCount, pendingShops, shopOf } from '@/lib/shops';
 import { logout } from './actions';
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const shop = user ? shopOf(user.id) : undefined;
   const cart = user ? cartCount(user.id) : 0;
   const pending = admin ? pendingShops() : 0;
+  const pendingCovers = admin ? pendingCoverCount() : 0;
   const freshOrders = shop
     ? (db.prepare("SELECT COUNT(*) n FROM orders WHERE shop_id = ? AND status = 'nowe'").get(shop.id) as { n: number }).n
     : 0;
@@ -69,6 +71,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {admin && <Link href="/admin/import">Import</Link>}
                   {admin && pending > 0 && (
                     <Link href="/admin/sklepy">Weryfikacja<span className="badge">{pending}</span></Link>
+                  )}
+                  {admin && pendingCovers > 0 && (
+                    <Link href="/admin/okladki">Okładki<span className="badge">{pendingCovers}</span></Link>
                   )}
                   {cart > 0 && (
                     <Link href="/koszyk" className="cart-link" title="Koszyk">Koszyk<span className="badge">{cart}</span></Link>

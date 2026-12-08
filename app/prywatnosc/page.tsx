@@ -46,6 +46,15 @@ export default function Page() {
               <td data-l="Jak długo">Do usunięcia przez Ciebie lub usunięcia konta (dane płyt w katalogu zostają bez autora)</td>
             </tr>
             <tr>
+              <td data-l="Dane">Zdjęcia okładek, które wgrywasz, i informacja, kto je wgrał</td>
+              <td data-l="Cel">
+                Uzupełnianie okładek w katalogu, sprawdzenie zdjęcia przez administratora i podpis pod okładką (nazwa użytkownika albo sklepu).
+                Przed zapisaniem usuwamy ze zdjęcia metadane, w tym lokalizację.
+              </td>
+              <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
+              <td data-l="Jak długo">Odrzucone usuwamy od razu. Zatwierdzone do usunięcia zdjęcia z katalogu; po usunięciu konta zostają bez autora</td>
+            </tr>
+            <tr>
               <td data-l="Dane">Historia wyceny kolekcji (jedna kwota dziennie)</td>
               <td data-l="Cel">Wykres wartości kolekcji widoczny tylko dla Ciebie</td>
               <td data-l="Podstawa">Wykonanie umowy, lit. b</td>
