@@ -202,7 +202,10 @@ export async function fetchAndSaveMaster(masterId: number, userId: number, opts:
   if (opts.onlyWithCover) {
     const rg = await findReleaseGroup({ discogsMasterId: masterId, title: master.title, artist: cleanArtist(master.artists?.[0]?.name ?? '') });
     const url = rg ? await caaFront(rg) : null;
-    if (!rg || !url) return { master, created: false, releases: 0, albumId: null, noCover: true };
+    if (!rg || !url) {
+      db.prepare('INSERT OR IGNORE INTO import_skips (discogs_master_id) VALUES (?)').run(masterId);
+      return { master, created: false, releases: 0, albumId: null, noCover: true };
+    }
     cover = { rg, url };
   }
   const versions = await api<{ versions: Version[] }>(
@@ -260,6 +263,9 @@ export function startImport(params: ImportParams, userId: number) {
   void (async () => {
     const seen = new Set<number>();
     const known = db.prepare('SELECT 1 FROM albums WHERE discogs_master_id = ?');
+    // Mastery już sprawdzone i bez okładki (także płyty usunięte wcześniej za brak okładki)
+    const noCover = db.prepare('SELECT 1 FROM import_skips WHERE discogs_master_id = ?');
+    let skippedNoCover = 0;
     const bump = (col: 'imported' | 'skipped') => db.prepare(`UPDATE import_jobs SET ${col} = ${col} + 1 WHERE id = ?`).run(jobId);
     const stopped = () => {
       if (!stopRequested.has(jobId)) return false;
@@ -275,6 +281,10 @@ export function startImport(params: ImportParams, userId: number) {
         seen.add(id);
         // W wyszukiwaniu pomijamy płyty, które już są, żeby limit dotyczył nowych
         if (skipKnown && known.get(id)) continue;
+        if (params.onlyWithCover && noCover.get(id)) {
+          if (++skippedNoCover % 500 === 0) log(jobId, `… pominięto ${skippedNoCover} płyt znanych z braku okładki`);
+          continue;
+        }
         try {
           const created = await importMaster(jobId, id, userId, Boolean(params.onlyWithCover));
           bump(created ? 'imported' : 'skipped');

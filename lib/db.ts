@@ -319,6 +319,46 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_cover_uploads_user ON cover_uploads(user_id, status);
   `);
   if (!has('albums', 'cover_attempts')) db.exec('ALTER TABLE albums ADD COLUMN cover_attempts INTEGER NOT NULL DEFAULT 0');
+  // Mastery z Discogs bez okładki w Cover Art Archive: import „tylko z okładką” pomija je bez ponownego sprawdzania
+  const hadSkips = (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'import_skips'").get() as unknown) != null;
+  db.exec(`CREATE TABLE IF NOT EXISTS import_skips (
+    discogs_master_id INTEGER PRIMARY KEY,
+    reason TEXT NOT NULL DEFAULT 'no_cover',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`);
+  if (!hadSkips) seedSkipsFromBackups(db);
+}
+
+/**
+ * Płyty usunięte przyciskiem „Usuń płyty bez okładki” nie mają okładki w CAA. Bierzemy ich mastery z kopii bazy
+ * zrobionej przed usunięciem, żeby import nie pobierał i nie sprawdzał ich od nowa.
+ */
+function seedSkipsFromBackups(db: Database.Database) {
+  const dir = path.dirname(DB_PATH);
+  let files: string[] = [];
+  try {
+    files = fs.readdirSync(dir).filter((f) => /^vinyle-przed-usunieciem-.*\.db$/.test(f));
+  } catch {
+    return;
+  }
+  const ins = db.prepare(
+    'INSERT OR IGNORE INTO import_skips (discogs_master_id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM albums WHERE discogs_master_id = ?)',
+  );
+  for (const f of files) {
+    // Kopię czytamy osobnym połączeniem tylko do odczytu (ATTACH nie działa wewnątrz transakcji migracji)
+    let kopia: Database.Database | null = null;
+    try {
+      kopia = new Database(path.join(dir, f), { readonly: true, fileMustExist: true });
+      const rows = kopia
+        .prepare('SELECT DISTINCT discogs_master_id m FROM albums WHERE discogs_master_id IS NOT NULL AND cover_checked_at IS NOT NULL AND cover_url IS NULL')
+        .all() as { m: number }[];
+      for (const r of rows) ins.run(r.m, r.m);
+    } catch (e) {
+      console.error(`Nie udało się odczytać kopii ${f}:`, (e as Error).message);
+    } finally {
+      kopia?.close();
+    }
+  }
 }
 
 /** Ponawia operację, gdy inny proces trzyma blokadę bazy (SQLITE_BUSY mimo busy_timeout, np. przy zmianie trybu WAL). */
