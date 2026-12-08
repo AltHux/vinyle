@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { shownCover } from '@/lib/cover-url';
 import { COMMENT_MAX, db, uniqueSlug, type Status } from '@/lib/db';
 import { currentUser, endOtherSessions, endSession, isAdmin, requireUser, startSession } from '@/lib/auth';
 import {
@@ -429,7 +428,8 @@ export async function addAlbum(_: FormState, fd: FormData): Promise<FormState> {
   if (!title || !artistName) return { error: 'Podaj tytuł i wykonawcę.' };
   const genreIds = fd.getAll('genres').map(Number).filter(Boolean);
   if (genreIds.length === 0) return { error: 'Wybierz co najmniej jeden gatunek.' };
-  const coverUrl = optStr(fd, 'cover_url');
+  // Obrazek z innej strony podaje tylko administrator; inni wgrywają zdjęcie z moderacją
+  const coverUrl = isAdmin(user) ? optStr(fd, 'cover_url') : null;
   if (coverUrl && !/^https?:\/\//.test(coverUrl)) return { error: 'Adres okładki musi zaczynać się od http(s)://' };
 
   const slug = db.transaction(() => {
@@ -470,7 +470,8 @@ export async function addRelease(_: FormState, fd: FormData): Promise<FormState>
   const label = optStr(fd, 'label');
   const format = optStr(fd, 'format');
   if (!label && !format) return { error: 'Podaj co najmniej wytwórnię albo format.' };
-  const coverUrl = optStr(fd, 'cover_url');
+  // Obrazek z innej strony podaje tylko administrator; inni wgrywają zdjęcie z moderacją
+  const coverUrl = isAdmin(user) ? optStr(fd, 'cover_url') : null;
   if (coverUrl && !/^https?:\/\//.test(coverUrl)) return { error: 'Adres okładki musi zaczynać się od http(s)://' };
   db.prepare(
     `INSERT INTO releases (album_id, label, catalog_no, country, year, format, vinyl_color, notes, cover_url, created_by)
@@ -486,9 +487,8 @@ export async function setCover(fd: FormData) {
   const slug = albumId && albumSlug(albumId);
   if (!albumId || !slug) return;
   const user = await requireUser(`/plyta/${slug}`);
-  // Istniejącą okładkę zmienia tylko administrator; inni mogą dodać brakującą
-  const current = shownCover((db.prepare('SELECT cover_url FROM albums WHERE id = ?').get(albumId) as { cover_url: string | null }).cover_url);
-  if (current && !isAdmin(user)) return;
+  // Adres obrazka z innej strony wpisuje tylko administrator; inni wgrywają zdjęcie, które przechodzi moderację (app/cover-actions.ts)
+  if (!isAdmin(user)) return;
   const url = optStr(fd, 'cover_url');
   if (url && (!/^https?:\/\//.test(url) || url.length > 500)) return;
   db.prepare('UPDATE albums SET cover_url = ? WHERE id = ?').run(url, albumId);

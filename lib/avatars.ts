@@ -16,7 +16,7 @@ export const AVATAR_TYPES: Record<string, string> = {
 };
 
 /** Rozpoznaje format po pierwszych bajtach pliku, nie po nazwie ani typie podanym przez przeglądarkę. */
-function detect(buf: Buffer): keyof typeof AVATAR_TYPES | null {
+export function detectImage(buf: Buffer): keyof typeof AVATAR_TYPES | null {
   if (buf.length < 12) return null;
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
@@ -29,7 +29,7 @@ export async function saveAvatar(userId: number, file: File): Promise<{ file: st
   if (!file || file.size === 0) return { error: 'Wybierz plik ze zdjęciem.' };
   if (file.size > AVATAR_MAX_BYTES) return { error: 'Zdjęcie może mieć najwyżej 2 MB.' };
   const buf = Buffer.from(await file.arrayBuffer());
-  const ext = detect(buf);
+  const ext = detectImage(buf);
   if (!ext) return { error: 'Obsługiwane formaty: JPG, PNG, WebP i GIF.' };
   fs.mkdirSync(AVATAR_DIR, { recursive: true });
   const name = `${userId}-${crypto.randomBytes(8).toString('hex')}.${ext}`;

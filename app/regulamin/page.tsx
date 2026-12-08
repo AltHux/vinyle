@@ -101,6 +101,32 @@ export default function Page() {
         <li>Część danych w katalogu pochodzi z serwisu Discogs i z katalogu Biblioteki Narodowej, a okładki z Cover Art Archive (MusicBrainz i Internet Archive). Vinyle korzysta z API Discogs, ale nie jest z Discogs powiązane ani przez nie wspierane.</li>
       </ol>
 
+      <h3 id="okladki">Zdjęcia okładek</h3>
+      <ol>
+        <li>Zalogowany użytkownik, także prowadzący sklep, może wgrać zdjęcie przodu okładki płyty, która w katalogu nie ma jeszcze okładki.</li>
+        <li>
+          Wgrywając zdjęcie, oświadczasz, że:
+          <ul>
+            <li>zrobiłeś je samodzielnie, fotografując egzemplarz płyty, który masz (nie jest skopiowane z internetu, sklepu, Discogs ani serwisu muzycznego),</li>
+            <li>nie widać na nim osób, ich wizerunku ani danych osobowych,</li>
+            <li>możesz udzielić licencji opisanej niżej.</li>
+          </ul>
+        </li>
+        <li>
+          Udzielasz Operatorowi nieodpłatnej, niewyłącznej licencji bez ograniczeń terytorialnych i czasowych na przechowywanie, zwielokrotnianie, przycięcie,
+          zmianę rozmiaru i wyświetlanie zdjęcia w Serwisie, także w podglądach stron Serwisu udostępnianych w innych serwisach. Zdjęcie może zostać w katalogu
+          po usunięciu Twojego konta, bez wskazania autora. Pod okładką pokazujemy nazwę użytkownika albo sklepu, który ją wgrał.
+        </li>
+        <li>
+          Każde zdjęcie przed publikacją sprawdza administrator. Może je odrzucić, np. gdy jest nieczytelne, przedstawia inną płytę albo narusza regulamin.
+          O decyzji informujemy e-mailem z uzasadnieniem; odwołać się można jak w pkt 5. Odrzucone zdjęcia usuwamy.
+        </li>
+        <li>
+          Przed zapisaniem usuwamy ze zdjęcia metadane (np. EXIF z lokalizacją i modelem telefonu). Grafika okładki jest chroniona prawem autorskim jej twórców
+          i wydawcy; pokazujemy ją wyłącznie po to, żeby można było rozpoznać płytę w katalogu. Uprawniony może zgłosić zdjęcie do usunięcia zgodnie z pkt 5.
+        </li>
+      </ol>
+
       <h2 id="zgloszenia">5. Zgłaszanie treści i moderacja</h2>
       <ol>
         <li>

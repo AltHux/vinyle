@@ -16,7 +16,7 @@ export const OPERATOR = {
 };
 
 /** Data wejścia w życie obecnej wersji dokumentów */
-export const TERMS_DATE = '1 grudnia 2026';
+export const TERMS_DATE = '8 grudnia 2026';
 
 export const missing = '[do uzupełnienia]';
 export const op = (v: string) => v.trim() || missing;

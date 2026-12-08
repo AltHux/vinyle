@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { requireUser } from '@/lib/auth';
+import { isAdmin, requireUser } from '@/lib/auth';
 import { ActionForm } from '@/components/ActionForm';
 import { addAlbum } from '@/app/actions';
 
 export const metadata = { title: 'Dodaj płytę' };
 
 export default async function AddAlbum() {
-  await requireUser('/dodaj');
+  const user = await requireUser('/dodaj');
+  const admin = isAdmin(user);
   const genres = db.prepare('SELECT id, name FROM genres ORDER BY name').all() as { id: number; name: string }[];
   const artists = db.prepare('SELECT name FROM artists ORDER BY name').all() as { name: string }[];
   return (
@@ -36,7 +37,11 @@ export default async function AddAlbum() {
             ))}
           </div>
         </div>
-        <div className="field"><label htmlFor="cover_url">Okładka (adres obrazka)</label><input id="cover_url" name="cover_url" type="url" placeholder="https://…" /></div>
+        {admin ? (
+          <div className="field"><label htmlFor="cover_url">Okładka (adres obrazka)</label><input id="cover_url" name="cover_url" type="url" placeholder="https://…" /></div>
+        ) : (
+          <p className="muted small">Zdjęcie okładki dodasz na stronie płyty, gdy ją zapiszesz.</p>
+        )}
         <div className="field"><label htmlFor="description">Opis</label><textarea id="description" name="description" /></div>
         <div className="field">
           <label htmlFor="tracks">Lista utworów (jeden na linię, np. „A1 Tytuł”)</label>

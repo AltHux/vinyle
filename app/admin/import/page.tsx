@@ -41,7 +41,7 @@ export default async function ImportPage() {
     <div className="form-page" style={{ maxWidth: 820 }}>
       {(running || covers.running) && <AutoRefresh />}
       <h1>Import z Discogs</h1>
-      <p><Link href="/admin/import/bn">Import z Biblioteki Narodowej</Link></p>
+      <p><Link href="/admin/import/bn">Import z Biblioteki Narodowej</Link> · <Link href="/admin/okladki">Zdjęcia okładek od użytkowników</Link></p>
       <p className="muted">
         W bazie: {counts.albums} płyt (z Discogs: {counts.discogs}), {counts.releases} wydań. Discogs pozwala na ok. 60 zapytań na
         minutę, a jedna płyta to 2 zapytania, więc 100 płyt importuje się ok. 4 minut. Import działa na serwerze i możesz zamknąć tę stronę.

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ScanAlbumHead } from '@/components/ScanAlbumHead';
+import { ScanCoverPanel } from '@/components/ScanCoverPanel';
 import { BarcodeScanner } from '@/components/BarcodeScanner';
 import { releaseLabel } from '@/components/ItemFields';
 import { addScanToShelf } from '@/app/actions';
@@ -100,6 +101,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
               </div>
             </form>
           </section>
+          <ScanCoverPanel album={album} userId={user.id} />
           <div className="scan-actions">
             <Link href="/polka/skanuj?auto=1" className="btn">Skanuj następną płytę</Link>
             <Link href={`/plyta/${album.slug}`} className="btn btn-ghost">Oceń i dodaj opinię</Link>

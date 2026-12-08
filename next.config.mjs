@@ -15,8 +15,8 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   serverExternalPackages: ['better-sqlite3'],
-  // Wgrywanie zdjęć profilowych (do 2 MB) przez akcje serwerowe
-  experimental: { serverActions: { bodySizeLimit: '3mb' } },
+  // Wgrywanie zdjęć profilowych (do 2 MB) i zdjęć okładek (do 5 MB) przez akcje serwerowe
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   // Nie zdradzamy, na czym stoi serwis
   poweredByHeader: false,
   async headers() {
