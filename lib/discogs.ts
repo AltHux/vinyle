@@ -131,7 +131,11 @@ export function genreIds(master: Master) {
   });
 }
 
-function saveMaster(master: Master, versions: Version[], userId: number) {
+/**
+ * `keepSameCatno`: zapisuje wydania także wtedy, gdy album ma już wydanie z tym samym numerem katalogowym.
+ * Skaner tak dodaje konkretne zeskanowane wydanie (np. limitowany kolorowy winyl ma często ten sam numer co czarny).
+ */
+function saveMaster(master: Master, versions: Version[], userId: number, keepSameCatno = false) {
   const artistName = cleanArtist(master.artists?.[0]?.name ?? 'Nieznany wykonawca');
   const vinyl = versions.filter((v) => !v.major_formats || v.major_formats.includes('Vinyl'));
 
@@ -184,7 +188,7 @@ function saveMaster(master: Master, versions: Version[], userId: number) {
     for (const v of vinyl) {
       if (v.country) fillCountry.run(v.country, v.id);
       const catno = v.catno && v.catno !== 'none' ? v.catno : null;
-      if (catno && existingCat.has(catno.replace(/\s/g, '').toLowerCase())) continue;
+      if (catno && !keepSameCatno && existingCat.has(catno.replace(/\s/g, '').toLowerCase())) continue;
       const year = parseInt(v.released ?? '', 10) || null;
       releases += insR.run(album.id, v.label ?? null, catno, v.country ?? null, year, v.format ?? null, v.id, userId).changes;
     }
@@ -404,11 +408,21 @@ export async function findByBarcode(code: string, userId: number): Promise<Barco
       styles: full.styles,
       tracklist: full.tracklist,
     };
-    saveMaster(master, [{ ...version, major_formats: undefined }], userId);
+    // Ręcznie wpisane wydanie z tym samym numerem (bez Discogs) dopinamy niżej zamiast dublować
+    const artistName = cleanArtist(full.artists?.[0]?.name ?? 'Nieznany wykonawca');
+    const manual = version.catno
+      ? db
+          .prepare(
+            `SELECT r.id FROM releases r JOIN albums a ON a.id = r.album_id JOIN artists ar ON ar.id = a.artist_id
+             WHERE ((? IS NOT NULL AND a.discogs_master_id = ?) OR (ar.name = ? AND a.title = ? COLLATE NOCASE))
+               AND replace(lower(r.catalog_no), ' ', '') = ? AND r.discogs_release_id IS NULL`,
+          )
+          .get(full.master_id ?? null, full.master_id ?? null, artistName, full.title, version.catno.replace(/\s/g, '').toLowerCase())
+      : undefined;
+    saveMaster(master, [{ ...version, major_formats: undefined }], userId, !manual);
     rel = releaseByDiscogs(hit.id);
     if (!rel) {
       // To samo wydanie było już wpisane ręcznie (ten sam numer katalogowy): dopinamy do niego Discogs
-      const artistName = cleanArtist(full.artists?.[0]?.name ?? 'Nieznany wykonawca');
       const album = db
         .prepare(
           `SELECT a.id FROM albums a JOIN artists ar ON ar.id = a.artist_id
