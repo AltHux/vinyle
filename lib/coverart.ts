@@ -13,6 +13,8 @@ const MB = process.env.MUSICBRAINZ_API ?? 'https://musicbrainz.org/ws/2';
 const CAA = process.env.COVERART_API ?? 'https://coverartarchive.org';
 const DELAY_MS = Number(process.env.MUSICBRAINZ_DELAY_MS ?? 1100);
 const UA = 'VinyleApp/1.0 ( https://mojevinyle.pl )';
+/** Po ilu ms worker ponawia albumy, przy których MusicBrainz zwrócił błąd. */
+const RETRY_FAILED_MS = Number(process.env.COVER_RETRY_MS ?? 15 * 60_000);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -196,9 +198,19 @@ export function startCoverWorker() {
     try {
       for (;;) {
         if (s.stop) break;
-        const a = (next.all() as AlbumRow[]).find((r) => !failed.has(r.id));
-        const b = a ? undefined : (nextReleases.all() as { id: number; mb_release_group: string | null }[]).find((r) => !failed.has(r.id));
-        if (!a && !b) break;
+        const todoA = next.all() as AlbumRow[];
+        const a = todoA.find((r) => !failed.has(r.id));
+        const todoB = a ? [] : (nextReleases.all() as { id: number; mb_release_group: string | null }[]);
+        const b = todoB.find((r) => !failed.has(r.id));
+        if (!a && !b) {
+          // Zostały tylko albumy z błędem (np. chwilowe 503 z MusicBrainz): po przerwie próbujemy ponownie,
+          // zamiast kończyć i zostawiać je bez okładki do następnego importu albo restartu serwera.
+          // Po 3 nieudanych próbach album uznajemy za sprawdzony (giveUpAfterAttempts), więc pętla się kończy.
+          if (!todoA.length && !todoB.length) break;
+          failed.clear();
+          await sleep(RETRY_FAILED_MS);
+          continue;
+        }
         const id = (a ?? b)!.id;
         try {
           if (a) {
